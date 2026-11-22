@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "title": "Design System: SunSteel for Android",
+  "extensions": {
+    "colorMeta": {
+      "ember-primary": { "role": "primary", "displayName": "Ember Steel" },
+      "oxide-primary": { "role": "primary", "displayName": "Red Oxide" }
+    },
+    "breakpoints": [
+      { "name": "navigation-rail", "value": "600dp" }
+    ]
+  },
+  "narrative": {
+    "northStar": "A training log by solar light",
+    "overview": "Dark steel surfaces and a solar dial carry the brand. High-visibility controls stay close to the current logging task.",
+    "keyCharacteristics": ["Solar dial", "Ruled history", "Native Android navigation"],
+    "rules": [
+      { "name": "Comparable history", "body": "Keep earlier exercises visible in results and their chart series.", "section": "layout" },
+      { "name": "Accessible chart data", "body": "Provide a text reading for every plotted point.", "section": "components" }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">SunSteel</string>
+    <!-- Ember Steel. Keep these values in sync with Palette.ember. -->
+    <style name="Theme.SunSteel" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">@font/barlow</item>
+        <item name="android:colorAccent">#E34F44</item>
+        <item name="android:colorBackground">#1C2024</item>
+        <item name="android:colorBackgroundFloating">#282D33</item>
+        <item name="android:windowBackground">#141619</item>
+        <item name="android:textColorPrimary">#F8F1EC</item>
+        <item name="android:textColorSecondary">#C6C7C9</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <!-- Red Oxide. Keep these values in sync with Palette.oxide. -->
+    <style name="Theme.SunSteel.Oxide">
+        <item name="android:colorAccent">#FF796C</item>
+        <item name="android:colorBackground">#241B1A</item>
+        <item name="android:colorBackgroundFloating">#332322</item>
+        <item name="android:windowBackground">#171313</item>
+        <item name="android:textColorPrimary">#FFF1EC</item>
+        <item name="android:textColorSecondary">#D6B7B1</item>
+    </style>
+</resources>

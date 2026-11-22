@@ -1,0 +1,97 @@
+[
+  {
+    "exerciseIds": [
+      "neck-curl",
+      "neck-extension",
+      "neck-rotation"
+    ],
+    "name": "Neck Winny"
+  },
+  {
+    "exerciseIds": [
+      "lying-machine-press",
+      "triceps-pushdown",
+      "incline-dumbbell-press",
+      "machine-pec-fly",
+      "overhead-dumbbell-extension",
+      "flat-dumbbell-press",
+      "incline-dumbbell-fly",
+      "machine-chest-press",
+      "barbell-bench-press"
+    ],
+    "name": "SV Push (chest & triceps)"
+  },
+  {
+    "exerciseIds": [
+      "pancake-stretch",
+      "figure-four-stretch",
+      "lunge-stretch",
+      "chest-stretch",
+      "lat-stretch",
+      "wall-angels"
+    ],
+    "name": "Stretches"
+  },
+  {
+    "exerciseIds": [
+      "dumbbell-overhead-raise",
+      "lateral-raise",
+      "barbell-shrugs",
+      "reverse-pec-deck",
+      "dumbbell-front-raise",
+      "barbell-front-raise",
+      "dumbbell-shrugs",
+      "shoulder-overhead-raise"
+    ],
+    "name": "SV shoulders"
+  },
+  {
+    "exerciseIds": [
+      "crunches",
+      "reverse-plank",
+      "bridges",
+      "semi-circle-bridges",
+      "leg-raises",
+      "russian-twists",
+      "side-plank",
+      "plank",
+      "hanging-knee-raises",
+      "bench-knee-tucks"
+    ],
+    "name": "SV abs"
+  },
+  {
+    "exerciseIds": [
+      "lat-pulldown",
+      "preacher-dumbbell-curl",
+      "seated-cable-row",
+      "dumbbell-curls",
+      "hyperextension",
+      "hammer-curls",
+      "ez-bar-curl",
+      "preacher-curl",
+      "bent-over-dumbbell-row"
+    ],
+    "name": "SV back & biceps"
+  },
+  {
+    "exerciseIds": [
+      "squat",
+      "leg-press",
+      "seated-leg-curl",
+      "leg-extension",
+      "standing-calf-raise"
+    ],
+    "name": "SV legs"
+  },
+  {
+    "exerciseIds": [
+      "wrist-curl-palms-up",
+      "wrist-extension-palms-down",
+      "dead-hang",
+      "reverse-dumbbell-curl",
+      "cable-wrist-curl"
+    ],
+    "name": "SV Forearms"
+  }
+]

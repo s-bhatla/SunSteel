@@ -1,0 +1,746 @@
+[
+  {
+    "id": "neck-curl",
+    "name": "Neck curl",
+    "type": "counted",
+    "images": [
+      "/images/form/neck-curl-0.jpg",
+      "/images/form/neck-curl-1.jpg"
+    ],
+    "notes": "Lie down. move head to chest. front neck",
+    "muscles": [
+      "neck"
+    ]
+  },
+  {
+    "id": "neck-extension",
+    "name": "Neck extension",
+    "type": "counted",
+    "images": [
+      "/images/form/neck-extension-0.jpg",
+      "/images/form/neck-extension-1.jpg"
+    ],
+    "notes": "Lie down on edge. move neck towards back. exercises the back of the neck",
+    "muscles": [
+      "neck"
+    ]
+  },
+  {
+    "id": "neck-rotation",
+    "name": "Neck rotation",
+    "type": "counted",
+    "images": [],
+    "notes": "Lie down. rotate neck from side to side.",
+    "muscles": [
+      "neck"
+    ]
+  },
+  {
+    "id": "lying-machine-press",
+    "name": "Lie-down press machine",
+    "type": "counted",
+    "images": [
+      "/images/form/lying-machine-press-0.jpg",
+      "/images/form/lying-machine-press-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "chest",
+      "front-delts",
+      "triceps"
+    ]
+  },
+  {
+    "id": "triceps-pushdown",
+    "name": "Triceps pushdown",
+    "type": "counted",
+    "images": [
+      "/images/form/triceps-pushdown-0.jpg",
+      "/images/form/triceps-pushdown-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "triceps"
+    ]
+  },
+  {
+    "id": "incline-dumbbell-press",
+    "name": "Incline dumbbell press",
+    "type": "counted",
+    "images": [
+      "/images/form/incline-dumbbell-press-0.jpg",
+      "/images/form/incline-dumbbell-press-1.jpg"
+    ],
+    "notes": "For upper chest",
+    "muscles": [
+      "chest",
+      "front-delts",
+      "triceps"
+    ]
+  },
+  {
+    "id": "machine-pec-fly",
+    "name": "Machine pec fly",
+    "type": "counted",
+    "images": [
+      "/images/form/machine-pec-fly-0.jpg",
+      "/images/form/machine-pec-fly-1.jpg"
+    ],
+    "notes": "Alternative to incline db fly\n(elbows pointed DOWN), wedge your bum wayy back bw the seat",
+    "muscles": [
+      "chest"
+    ]
+  },
+  {
+    "id": "overhead-dumbbell-extension",
+    "name": "Overhead dumbbell extension",
+    "type": "counted",
+    "images": [
+      "/images/form/overhead-dumbbell-extension-0.jpg",
+      "/images/form/overhead-dumbbell-extension-1.jpg"
+    ],
+    "notes": "Use circular big dumbells",
+    "muscles": [
+      "triceps"
+    ]
+  },
+  {
+    "id": "flat-dumbbell-press",
+    "name": "Flat dumbbell press",
+    "type": "counted",
+    "images": [
+      "/images/form/flat-dumbbell-press-0.jpg",
+      "/images/form/flat-dumbbell-press-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "chest",
+      "front-delts",
+      "triceps"
+    ]
+  },
+  {
+    "id": "incline-dumbbell-fly",
+    "name": "Incline dumbbell fly",
+    "type": "counted",
+    "images": [
+      "/images/form/incline-dumbbell-fly-0.jpg",
+      "/images/form/incline-dumbbell-fly-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "chest"
+    ]
+  },
+  {
+    "id": "machine-chest-press",
+    "name": "Chest press machine",
+    "type": "counted",
+    "images": [
+      "/images/form/machine-chest-press-0.jpg",
+      "/images/form/machine-chest-press-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "chest",
+      "front-delts",
+      "triceps"
+    ]
+  },
+  {
+    "id": "barbell-bench-press",
+    "name": "Barbell bench press",
+    "type": "counted",
+    "images": [
+      "/images/form/barbell-bench-press-0.jpg",
+      "/images/form/barbell-bench-press-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "chest",
+      "front-delts",
+      "triceps"
+    ]
+  },
+  {
+    "id": "pancake-stretch",
+    "name": "Pancake stretch",
+    "type": "timed",
+    "images": [
+      "/images/form/pancake-stretch-0.jpg",
+      "/images/form/pancake-stretch-1.jpg"
+    ],
+    "notes": "Legs apart push upper body down",
+    "muscles": [
+      "adductors",
+      "hamstrings"
+    ]
+  },
+  {
+    "id": "figure-four-stretch",
+    "name": "Figure-four stretch",
+    "type": "timed",
+    "images": [
+      "/images/form/figure-four-stretch-0.jpg",
+      "/images/form/figure-four-stretch-1.jpg"
+    ],
+    "notes": "The way you sit, feel it in your buttocks, back thighs",
+    "muscles": [
+      "glutes"
+    ]
+  },
+  {
+    "id": "lunge-stretch",
+    "name": "Lunge stretch",
+    "type": "timed",
+    "images": [
+      "/images/form/lunge-stretch-0.jpg",
+      "/images/form/lunge-stretch-1.jpg"
+    ],
+    "notes": "Lunge. don't let hips face outwards",
+    "muscles": [
+      "hip-flexors"
+    ]
+  },
+  {
+    "id": "chest-stretch",
+    "name": "Chest stretch",
+    "type": "timed",
+    "images": [
+      "/images/form/chest-stretch-0.jpg",
+      "/images/form/chest-stretch-1.jpg"
+    ],
+    "notes": "Use band/rod and keep it back",
+    "muscles": [
+      "chest"
+    ]
+  },
+  {
+    "id": "lat-stretch",
+    "name": "Lat stretch",
+    "type": "timed",
+    "images": [
+      "/images/form/lat-stretch-0.jpg",
+      "/images/form/lat-stretch-1.jpg"
+    ],
+    "notes": "Google ig",
+    "muscles": [
+      "lats"
+    ]
+  },
+  {
+    "id": "wall-angels",
+    "name": "Wall angels",
+    "type": "counted",
+    "images": [],
+    "notes": "For the spine",
+    "muscles": [
+      "upper-back",
+      "rear-delts"
+    ]
+  },
+  {
+    "id": "dumbbell-overhead-raise",
+    "name": "Dumbbell overhead raise",
+    "type": "counted",
+    "images": [
+      "/images/form/dumbbell-overhead-raise-0.jpg",
+      "/images/form/dumbbell-overhead-raise-1.jpg"
+    ],
+    "notes": "Elbows all the way down",
+    "muscles": [
+      "front-delts",
+      "side-delts"
+    ]
+  },
+  {
+    "id": "lateral-raise",
+    "name": "Lateral raise",
+    "type": "counted",
+    "images": [
+      "/images/form/lateral-raise-0.jpg",
+      "/images/form/lateral-raise-1.jpg"
+    ],
+    "notes": "One with the elbows bent (was doin it wrong) keep palms facing you",
+    "muscles": [
+      "side-delts"
+    ]
+  },
+  {
+    "id": "barbell-shrugs",
+    "name": "Barbell shrugs",
+    "type": "counted",
+    "images": [
+      "/images/form/barbell-shrugs-0.jpg",
+      "/images/form/barbell-shrugs-1.jpg"
+    ],
+    "notes": "Weight = on one side (do wrist curls too)",
+    "muscles": [
+      "traps"
+    ]
+  },
+  {
+    "id": "reverse-pec-deck",
+    "name": "Reverse pec deck",
+    "type": "counted",
+    "images": [
+      "/images/form/reverse-pec-deck-0.jpg",
+      "/images/form/reverse-pec-deck-1.jpg"
+    ],
+    "notes": "Reverse pec flys (important for back shoulder and posture)",
+    "muscles": [
+      "rear-delts",
+      "upper-back"
+    ]
+  },
+  {
+    "id": "dumbbell-front-raise",
+    "name": "Dumbbell front raise",
+    "type": "counted",
+    "images": [
+      "/images/form/dumbbell-front-raise-0.jpg",
+      "/images/form/dumbbell-front-raise-1.jpg"
+    ],
+    "notes": "Thoda angle it on the outside to not hurt forearms",
+    "muscles": [
+      "front-delts"
+    ]
+  },
+  {
+    "id": "barbell-front-raise",
+    "name": "Barbell front raise",
+    "type": "counted",
+    "images": [
+      "/images/form/barbell-front-raise-0.jpg",
+      "/images/form/barbell-front-raise-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "front-delts"
+    ]
+  },
+  {
+    "id": "dumbbell-shrugs",
+    "name": "Dumbbell shrugs",
+    "type": "counted",
+    "images": [
+      "/images/form/dumbbell-shrugs-0.jpg",
+      "/images/form/dumbbell-shrugs-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "traps"
+    ]
+  },
+  {
+    "id": "shoulder-overhead-raise",
+    "name": "Shoulder overhead raise",
+    "type": "counted",
+    "images": [
+      "/images/form/shoulder-overhead-raise-0.jpg",
+      "/images/form/shoulder-overhead-raise-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "front-delts",
+      "side-delts"
+    ]
+  },
+  {
+    "id": "crunches",
+    "name": "Crunches",
+    "type": "counted",
+    "images": [
+      "/images/form/crunches-0.jpg",
+      "/images/form/crunches-1.jpg"
+    ],
+    "notes": "Bring weights above, not in front, when rising",
+    "muscles": [
+      "abs"
+    ]
+  },
+  {
+    "id": "reverse-plank",
+    "name": "Reverse plank",
+    "type": "timed",
+    "images": [],
+    "notes": "Fixes ROUNDED SHOULDERS AND PELVIC TILT",
+    "muscles": [
+      "glutes",
+      "hamstrings",
+      "abs"
+    ]
+  },
+  {
+    "id": "bridges",
+    "name": "Bridges",
+    "type": "counted",
+    "images": [
+      "/images/form/bridges-0.jpg",
+      "/images/form/bridges-1.jpg"
+    ],
+    "notes": "For POSTURE",
+    "muscles": [
+      "glutes",
+      "hamstrings"
+    ]
+  },
+  {
+    "id": "semi-circle-bridges",
+    "name": "Semi-circle bridges",
+    "type": "counted",
+    "images": [],
+    "notes": "Original screenshot label: “Semi circle (bridges?)”.",
+    "muscles": [
+      "glutes",
+      "hamstrings"
+    ]
+  },
+  {
+    "id": "leg-raises",
+    "name": "Leg raises",
+    "type": "counted",
+    "images": [
+      "/images/form/leg-raises-0.jpg",
+      "/images/form/leg-raises-1.jpg"
+    ],
+    "notes": "Build lower abs with controlled leg raises (don't arch back)",
+    "muscles": [
+      "abs",
+      "hip-flexors"
+    ]
+  },
+  {
+    "id": "russian-twists",
+    "name": "Russian twists",
+    "type": "counted",
+    "images": [
+      "/images/form/russian-twists-0.jpg",
+      "/images/form/russian-twists-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "obliques",
+      "abs"
+    ]
+  },
+  {
+    "id": "side-plank",
+    "name": "Side plank",
+    "type": "timed",
+    "images": [
+      "/images/form/side-plank-0.jpg",
+      "/images/form/side-plank-1.jpg"
+    ],
+    "notes": "Both side",
+    "muscles": [
+      "obliques",
+      "abs"
+    ]
+  },
+  {
+    "id": "plank",
+    "name": "Plank attack",
+    "type": "timed",
+    "images": [
+      "/images/form/plank-0.jpg",
+      "/images/form/plank-1.jpg"
+    ],
+    "notes": "Strengthen core with classic plank hold",
+    "muscles": [
+      "abs",
+      "obliques"
+    ]
+  },
+  {
+    "id": "hanging-knee-raises",
+    "name": "Hanging knee raises",
+    "type": "counted",
+    "images": [
+      "/images/form/hanging-knee-raises-0.jpg",
+      "/images/form/hanging-knee-raises-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "abs",
+      "hip-flexors",
+      "forearms"
+    ]
+  },
+  {
+    "id": "bench-knee-tucks",
+    "name": "Bench knee tucks",
+    "type": "counted",
+    "images": [
+      "/images/form/bench-knee-tucks-0.jpg",
+      "/images/form/bench-knee-tucks-1.jpg"
+    ],
+    "notes": "(maybe skip?)",
+    "muscles": [
+      "abs",
+      "hip-flexors"
+    ]
+  },
+  {
+    "id": "lat-pulldown",
+    "name": "Lat pulldown",
+    "type": "counted",
+    "images": [
+      "/images/form/lat-pulldown-0.jpg",
+      "/images/form/lat-pulldown-1.jpg"
+    ],
+    "notes": "Target lats with pulldowns, pull with elbows, chest up, shoulder blades closed. always pull towards upper chest.",
+    "muscles": [
+      "lats",
+      "biceps",
+      "upper-back"
+    ]
+  },
+  {
+    "id": "preacher-dumbbell-curl",
+    "name": "Preacher dumbbell curl",
+    "type": "counted",
+    "images": [
+      "/images/form/preacher-dumbbell-curl-0.jpg",
+      "/images/form/preacher-dumbbell-curl-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "biceps"
+    ]
+  },
+  {
+    "id": "seated-cable-row",
+    "name": "Seated cable row",
+    "type": "counted",
+    "images": [
+      "/images/form/seated-cable-row-0.jpg",
+      "/images/form/seated-cable-row-1.jpg"
+    ],
+    "notes": "3 sets of 8-12. dont let it pull your arms straight all the way. keep it so the back is clinched, and the wrist loose.",
+    "muscles": [
+      "upper-back",
+      "lats",
+      "biceps"
+    ]
+  },
+  {
+    "id": "dumbbell-curls",
+    "name": "Dumbbell curls",
+    "type": "counted",
+    "images": [
+      "/images/form/dumbbell-curls-0.jpg",
+      "/images/form/dumbbell-curls-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "biceps"
+    ]
+  },
+  {
+    "id": "hyperextension",
+    "name": "Hyperextension",
+    "type": "counted",
+    "images": [
+      "/images/form/hyperextension-0.jpg",
+      "/images/form/hyperextension-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "lower-back",
+      "glutes",
+      "hamstrings"
+    ]
+  },
+  {
+    "id": "hammer-curls",
+    "name": "Hammer curls",
+    "type": "counted",
+    "images": [
+      "/images/form/hammer-curls-0.jpg",
+      "/images/form/hammer-curls-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "biceps",
+      "forearms"
+    ]
+  },
+  {
+    "id": "ez-bar-curl",
+    "name": "EZ-bar curl",
+    "type": "counted",
+    "images": [
+      "/images/form/ez-bar-curl-0.jpg",
+      "/images/form/ez-bar-curl-1.jpg"
+    ],
+    "notes": "Bicep curl with the EZ bars. Weight measured is on one side",
+    "muscles": [
+      "biceps",
+      "forearms"
+    ]
+  },
+  {
+    "id": "preacher-curl",
+    "name": "Preacher curl",
+    "type": "counted",
+    "images": [
+      "/images/form/preacher-curl-0.jpg",
+      "/images/form/preacher-curl-1.jpg"
+    ],
+    "notes": "Ez bar, 1 side wt measured",
+    "muscles": [
+      "biceps"
+    ]
+  },
+  {
+    "id": "bent-over-dumbbell-row",
+    "name": "Bent-over dumbbell row",
+    "type": "counted",
+    "images": [
+      "/images/form/bent-over-dumbbell-row-0.jpg",
+      "/images/form/bent-over-dumbbell-row-1.jpg"
+    ],
+    "notes": "",
+    "muscles": [
+      "lats",
+      "upper-back",
+      "biceps"
+    ]
+  },
+  {
+    "id": "squat",
+    "name": "Squat",
+    "type": "counted",
+    "images": [
+      "/images/form/squat-0.jpg",
+      "/images/form/squat-1.jpg"
+    ],
+    "notes": "3 sets of 5 reps",
+    "muscles": [
+      "quads",
+      "glutes",
+      "adductors"
+    ]
+  },
+  {
+    "id": "leg-press",
+    "name": "Leg press",
+    "type": "counted",
+    "images": [
+      "/images/form/leg-press-0.jpg",
+      "/images/form/leg-press-1.jpg"
+    ],
+    "notes": "3 sets of 10 reps",
+    "muscles": [
+      "quads",
+      "glutes"
+    ]
+  },
+  {
+    "id": "seated-leg-curl",
+    "name": "Seated leg curl",
+    "type": "counted",
+    "images": [
+      "/images/form/seated-leg-curl-0.jpg",
+      "/images/form/seated-leg-curl-1.jpg"
+    ],
+    "notes": "Up to down",
+    "muscles": [
+      "hamstrings"
+    ]
+  },
+  {
+    "id": "leg-extension",
+    "name": "Leg extension",
+    "type": "counted",
+    "images": [
+      "/images/form/leg-extension-0.jpg",
+      "/images/form/leg-extension-1.jpg"
+    ],
+    "notes": "Down to up",
+    "muscles": [
+      "quads"
+    ]
+  },
+  {
+    "id": "standing-calf-raise",
+    "name": "Standing calf raise",
+    "type": "counted",
+    "images": [
+      "/images/form/standing-calf-raise-0.jpg",
+      "/images/form/standing-calf-raise-1.jpg"
+    ],
+    "notes": "3 sets of 12 reps",
+    "muscles": [
+      "calves"
+    ]
+  },
+  {
+    "id": "wrist-curl-palms-up",
+    "name": "Wrist curl (palms up)",
+    "type": "counted",
+    "images": [
+      "/images/form/wrist-curl-palms-up-0.jpg",
+      "/images/form/wrist-curl-palms-up-1.jpg"
+    ],
+    "notes": "Barbell same, more important (wnny)",
+    "muscles": [
+      "forearms"
+    ]
+  },
+  {
+    "id": "wrist-extension-palms-down",
+    "name": "Wrist extension (palms down)",
+    "type": "counted",
+    "images": [
+      "/images/form/wrist-extension-palms-down-0.jpg",
+      "/images/form/wrist-extension-palms-down-1.jpg"
+    ],
+    "notes": "0 means barbell empty = 15kg total so 7.5 each",
+    "muscles": [
+      "forearms"
+    ]
+  },
+  {
+    "id": "dead-hang",
+    "name": "Hang",
+    "type": "timed",
+    "images": [
+      "/images/form/dead-hang-0.jpg",
+      "/images/form/dead-hang-1.jpg"
+    ],
+    "notes": "Counted as hanging knee raises",
+    "muscles": [
+      "forearms",
+      "lats"
+    ]
+  },
+  {
+    "id": "reverse-dumbbell-curl",
+    "name": "Reverse dumbbell curl",
+    "type": "counted",
+    "images": [
+      "/images/form/reverse-dumbbell-curl-0.jpg",
+      "/images/form/reverse-dumbbell-curl-1.jpg"
+    ],
+    "notes": "Palm facing back bicep dumbbell curl\n(v shaped bar 0 = empty bar, weight= weight on each side - not added)",
+    "muscles": [
+      "forearms",
+      "biceps"
+    ]
+  },
+  {
+    "id": "cable-wrist-curl",
+    "name": "Cable wrist curl",
+    "type": "counted",
+    "images": [
+      "/images/form/cable-wrist-curl-0.jpg",
+      "/images/form/cable-wrist-curl-1.jpg"
+    ],
+    "notes": "Similar to db wrist curls (keep cable pulley down)",
+    "muscles": [
+      "forearms"
+    ]
+  }
+]
