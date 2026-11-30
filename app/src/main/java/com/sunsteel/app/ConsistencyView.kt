@@ -207,10 +207,11 @@ internal class ConsistencyGrid(
             drawDay(canvas, ink, palette, cell.rect, day, radius)
             if (day != null) context.drawShakeRing(canvas, ink, palette, cell.rect, day.shakes, radius)
         }
+        // Today's ring is coral so it never reads as a light-steel shake ring.
         todayCell?.let { cell ->
             ink.style = Paint.Style.STROKE
             ink.strokeWidth = context.dp(1.5f)
-            ink.color = palette.text
+            ink.color = palette.accent
             val ring = RectF(cell.rect).apply { inset(-context.dp(1.5f), -context.dp(1.5f)) }
             canvas.drawRoundRect(ring, radius + context.dp(1.5f), radius + context.dp(1.5f), ink)
             ink.style = Paint.Style.FILL
