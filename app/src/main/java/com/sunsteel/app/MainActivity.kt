@@ -1235,6 +1235,7 @@ class MainActivity : Activity() {
         bar(workout.name, lastTrained(workout))
         barAction(R.drawable.ic_graph, "Workout progress") { go(Screen("graph-workout", workout.id)) }
         overflow("Workout options",
+            "Add exercise" to { go(Screen("picker", workout.id)) },
             "Rename workout" to { go(Screen("edit-workout", workout.id)) },
             "Delete workout" to {
                 confirm("Delete workout?", "This removes the workout and every set logged in it.") {
@@ -1243,8 +1244,7 @@ class MainActivity : Activity() {
                     announce("Workout deleted.")
                 }
             })
-        content.block(action("Add exercise", primary = true) { go(Screen("picker", workout.id)) }, 0, 16)
-        if (workout.exercises.isEmpty()) empty(content, "No exercises yet.")
+        if (workout.exercises.isEmpty()) empty(content, "No exercises yet. Add one from the ⋮ menu.")
         val list = column()
         content.block(list)
         val reorder = DragReorder(list, scroll, { item, lifted ->
