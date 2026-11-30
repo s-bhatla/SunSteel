@@ -17,23 +17,14 @@
       "flat-dumbbell-press",
       "incline-dumbbell-fly",
       "machine-chest-press",
-      "barbell-bench-press"
+      "barbell-bench-press",
+      "chest-stretch"
     ],
     "name": "SV Push (chest & triceps)"
   },
   {
     "exerciseIds": [
-      "pancake-stretch",
-      "figure-four-stretch",
-      "lunge-stretch",
-      "chest-stretch",
-      "lat-stretch",
-      "wall-angels"
-    ],
-    "name": "Stretches"
-  },
-  {
-    "exerciseIds": [
+      "wall-angels",
       "dumbbell-overhead-raise",
       "lateral-raise",
       "barbell-shrugs",
@@ -70,17 +61,21 @@
       "hammer-curls",
       "ez-bar-curl",
       "preacher-curl",
-      "bent-over-dumbbell-row"
+      "bent-over-dumbbell-row",
+      "lat-stretch"
     ],
     "name": "SV back & biceps"
   },
   {
     "exerciseIds": [
+      "lunge-stretch",
+      "pancake-stretch",
       "squat",
       "leg-press",
       "seated-leg-curl",
       "leg-extension",
-      "standing-calf-raise"
+      "standing-calf-raise",
+      "figure-four-stretch"
     ],
     "name": "SV legs"
   },

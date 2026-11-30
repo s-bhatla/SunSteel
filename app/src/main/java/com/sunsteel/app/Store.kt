@@ -105,10 +105,11 @@ class Store(context: Context) {
         val merged = stored?.copy(exerciseClasses = filled.orEmpty() + missing)
             ?: State(seed, emptyList(), emptyList())
         val prefs = context.getSharedPreferences("store", Context.MODE_PRIVATE)
-        val initial = if (prefs.getBoolean(FIRST_RUN_DONE, false)) merged
+        val seeded = if (prefs.getBoolean(FIRST_RUN_DONE, false)) merged
             else FirstRun.apply(merged, routines, System.currentTimeMillis(), ::newId)
+        val initial = if (prefs.getBoolean(STRETCHES_PLACED, false)) seeded else FirstRun.placeStretches(seeded, routines)
         if (stored == null || initial != stored) write(initial)
-        prefs.edit().putBoolean(FIRST_RUN_DONE, true).apply()
+        prefs.edit().putBoolean(FIRST_RUN_DONE, true).putBoolean(STRETCHES_PLACED, true).apply()
         initial
     }
 
@@ -334,8 +335,7 @@ class Store(context: Context) {
         change { current ->
             val workout = current.workouts.find { it.id == id } ?: errorFor("Workout")
             val (updated, result) = update(current, workout)
-            val times = updated.exercises.flatMap { exercise -> exercise.sets.map { it.loggedAt } }
-            val withBounds = updated.copy(startAt = times.minOrNull(), endAt = times.maxOrNull())
+            val withBounds = updated.withBounds()
             current.copy(workouts = current.workouts.map { if (it.id == id) withBounds else it }) to result
         }
 
@@ -353,6 +353,7 @@ class Store(context: Context) {
     private companion object {
         val storageLock = Any()
         const val FIRST_RUN_DONE = "first-run-done"
+        const val STRETCHES_PLACED = "stretches-placed"
         const val MAX_SHAKES = 20
     }
 }
@@ -368,6 +369,12 @@ private fun validImage(image: String): Boolean {
 
 internal fun slug(value: String) = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFKD)
     .replace(Regex("[^a-z0-9]+"), "-").trim('-')
+
+/** Sets [Workout.startAt] and [Workout.endAt] to the earliest and latest logged set. */
+internal fun Workout.withBounds(): Workout {
+    val times = exercises.flatMap { exercise -> exercise.sets.map { it.loggedAt } }
+    return copy(startAt = times.minOrNull(), endAt = times.maxOrNull())
+}
 
 private fun newId(): String = UUID.randomUUID().toString()
 private fun emptyExercise(exerciseId: String) = Exercise(newId(), exerciseId, null, emptyList())

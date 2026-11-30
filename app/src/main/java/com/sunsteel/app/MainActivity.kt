@@ -963,8 +963,11 @@ class MainActivity : Activity() {
      * are and when you last trained, so the banner repeats none of it. With no workouts yet it adds New workout.
      */
     private fun home() {
-        overflow("More options", "New workout" to { go(Screen("new-workout")) }, "Export history" to { exportHistory() }, "Appearance" to { appearance() })
-        val workouts = store.workouts.sortedByDescending { it.endAt ?: it.createdAt }
+        overflow("More options", "New workout" to { go(Screen("new-workout")) }, "Sort workouts" to { workoutOrder() },
+            "Export history" to { exportHistory() }, "Appearance" to { appearance() })
+        val sortRecent = getPreferences(MODE_PRIVATE).getBoolean("sortRecent", true)
+        val workouts = if (sortRecent) store.workouts.sortedByDescending { it.endAt ?: it.createdAt }
+            else store.workouts.sortedByDescending { it.createdAt }
         val banner = SolarDial(this, colors).apply {
             background = colors.shape(colors.surface, dp(16f), colors.divider)
             clipToOutline = true
@@ -980,6 +983,20 @@ class MainActivity : Activity() {
             rule(content)
             content.block(row(workout.name, summary) { go(Screen("workout", workout.id)) })
         }
+    }
+
+    /** Recent activity lifts the last trained workout to the top; order created keeps every workout where it is. */
+    private fun workoutOrder() {
+        val prefs = getPreferences(MODE_PRIVATE)
+        val names = arrayOf("Most recently trained first", "Order created (workouts stay put)")
+        val current = if (prefs.getBoolean("sortRecent", true)) 0 else 1
+        AlertDialog.Builder(this).setTitle("Sort workouts").setSingleChoiceItems(names, current) { dialog, index ->
+            dialog.dismiss()
+            if (index == current) return@setSingleChoiceItems
+            prefs.edit().putBoolean("sortRecent", index == 0).apply()
+            render(scroll.scrollY)
+            announce(if (index == 0) "Workouts sorted by recent activity." else "Workouts kept in the order created.")
+        }.setNegativeButton("Cancel", null).show()
     }
 
     /**
@@ -1228,19 +1245,43 @@ class MainActivity : Activity() {
             })
         content.block(action("Add exercise", primary = true) { go(Screen("picker", workout.id)) }, 0, 16)
         if (workout.exercises.isEmpty()) empty(content, "No exercises yet.")
+        val list = column()
+        content.block(list)
+        val reorder = DragReorder(list, scroll, { item, lifted ->
+            item.background = if (lifted) colors.shape(colors.raised, dp(12f), colors.primary) else null
+            item.translationZ = if (lifted) dp(8f) else 0f
+        }) { from, to ->
+            transact {
+                val order = workout.exercises.map { it.id }.toMutableList()
+                order.add(to, order.removeAt(from))
+                try {
+                    store.reorderExercises(workout.id, order)
+                } finally {
+                    render(scroll.scrollY)
+                }
+                announce("Exercise moved.")
+            }
+        }
         workout.exercises.forEachIndexed { index, item ->
             val name = findClass(item.exerciseId)?.name ?: item.exerciseId
-            rule(content)
+            val holder = column()
+            rule(holder)
             val lastDay = item.sets.maxOfOrNull { it.loggedAt }?.let(::dayKey)
             val recent = item.sets.filter { dayKey(it.loggedAt) == lastDay }
             val label = if (recent.isEmpty()) "No sets yet"
                 else listOfNotNull(calendarDay(recent.first().loggedAt), quantity(recent.size, "set"), topSet(recent)?.let { "top ${setLabel(it)}" }).joinToString(" · ")
             val entry = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            entry.addView(row(name, label) { go(Screen("exercise", workout.id, item.id)) }, LinearLayout.LayoutParams(0, -2, 1f))
-            entry.addView(iconAction(R.drawable.ic_more, "Options for $name", colors.secondary) { anchor ->
+            val open = row(name, label) { go(Screen("exercise", workout.id, item.id)) }.apply {
+                background = colors.touch(Color.TRANSPARENT, dp(8f))
+            }
+            entry.addView(open, LinearLayout.LayoutParams(0, -2, 1f))
+            val more = iconAction(R.drawable.ic_more, "Options for $name", colors.secondary) { anchor ->
                 exerciseOptions(workout, item, index, anchor)
-            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4) })
-            content.block(entry)
+            }
+            entry.addView(more, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4) })
+            holder.block(entry)
+            list.block(holder)
+            reorder.attach(open, holder) { exerciseOptions(workout, item, index, more) }
         }
     }
 

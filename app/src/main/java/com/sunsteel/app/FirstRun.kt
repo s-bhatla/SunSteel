@@ -26,4 +26,31 @@ internal object FirstRun {
         }
         return cleaned.copy(workouts = workouts)
     }
+
+    /**
+     * Installs set up before the separate Stretches routine was retired keep a Stretches workout. Each of its exercises
+     * moves, with any logged sets, into the oldest workout named after the routine that now holds it, at that routine's
+     * position. An exercise stays put when its workout is missing or already contains it; the Stretches workout is
+     * removed once nothing is left in it.
+     */
+    fun placeStretches(state: State, routines: List<Routine>): State {
+        val source = state.workouts.filter { it.name == "Stretches" }.minByOrNull { it.createdAt } ?: return state
+        if (routines.any { it.name == source.name }) return state
+        var workouts = state.workouts
+        val remaining = source.exercises.toMutableList()
+        for (exercise in source.exercises) {
+            val routine = routines.find { exercise.exerciseId in it.exerciseIds } ?: continue
+            val target = workouts.filter { it.name == routine.name && it.id != source.id }.minByOrNull { it.createdAt } ?: continue
+            if (target.exercises.any { it.exerciseId == exercise.exerciseId }) continue
+            val later = routine.exerciseIds.drop(routine.exerciseIds.indexOf(exercise.exerciseId) + 1).toSet()
+            val at = target.exercises.indexOfFirst { it.exerciseId in later }.takeIf { it >= 0 } ?: target.exercises.size
+            val placed = target.copy(exercises = target.exercises.toMutableList().apply { add(at, exercise) }).withBounds()
+            workouts = workouts.map { if (it.id == target.id) placed else it }
+            remaining.remove(exercise)
+        }
+        if (remaining.size == source.exercises.size) return state
+        workouts = if (remaining.isEmpty()) workouts.filterNot { it.id == source.id }
+            else workouts.map { if (it.id == source.id) it.copy(exercises = remaining).withBounds() else it }
+        return state.copy(workouts = workouts)
+    }
 }
