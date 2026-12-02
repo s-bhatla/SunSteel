@@ -966,8 +966,7 @@ class MainActivity : Activity() {
         overflow("More options", "New workout" to { go(Screen("new-workout")) }, "Sort workouts" to { workoutOrder() },
             "Export history" to { exportHistory() }, "Appearance" to { appearance() })
         val sortRecent = getPreferences(MODE_PRIVATE).getBoolean("sortRecent", true)
-        val workouts = if (sortRecent) store.workouts.sortedByDescending { it.endAt ?: it.createdAt }
-            else store.workouts.sortedByDescending { it.createdAt }
+        val workouts = if (sortRecent) store.workouts.sortedByDescending { it.endAt ?: it.createdAt } else store.workouts
         val banner = SolarDial(this, colors).apply {
             background = colors.shape(colors.surface, dp(16f), colors.divider)
             clipToOutline = true
@@ -978,25 +977,68 @@ class MainActivity : Activity() {
         if (workouts.isEmpty()) launch.block(action("New workout", primary = true) { go(Screen("new-workout")) }, 12)
         content.block(banner, bottom = 16)
         content.block(consistency(), bottom = 16)
-        workouts.forEach { workout ->
+        val list = column()
+        content.block(list)
+        val reorder = DragReorder(list, scroll, ::liftRow) { from, to -> moveWorkout(workouts, from, to) }
+        workouts.forEachIndexed { index, workout ->
             val summary = listOf(lastTrained(workout), quantity(workout.exercises.size, "exercise")).joinToString(" · ")
-            rule(content)
-            content.block(row(workout.name, summary) { go(Screen("workout", workout.id)) })
+            val holder = column()
+            rule(holder)
+            val open = row(workout.name, summary) { go(Screen("workout", workout.id)) }.apply {
+                background = colors.touch(Color.TRANSPARENT, dp(8f))
+            }
+            holder.block(open)
+            list.block(holder)
+            reorder.attach(open, holder) { workoutMoves(workouts, index, open) }
         }
     }
 
-    /** Recent activity lifts the last trained workout to the top; order created keeps every workout where it is. */
+    /** Move choices for long presses that are not drags, such as the TalkBack action. */
+    private fun workoutMoves(shown: List<Workout>, index: Int, anchor: View) {
+        val last = shown.lastIndex
+        val choices = mutableListOf<Pair<String, () -> Unit>>()
+        if (index > 1) choices.add("Move to top" to { moveWorkout(shown, index, 0) })
+        if (index > 0) choices.add("Move up" to { moveWorkout(shown, index, index - 1) })
+        if (index < last) choices.add("Move down" to { moveWorkout(shown, index, index + 1) })
+        if (index < last - 1) choices.add("Move to bottom" to { moveWorkout(shown, index, last) })
+        if (choices.isNotEmpty()) menu(anchor, choices)
+    }
+
+    /** Saves [shown] with one workout moved as your order; moving while sorted by recent activity switches to it. */
+    private fun moveWorkout(shown: List<Workout>, from: Int, to: Int) {
+        transact {
+            val prefs = getPreferences(MODE_PRIVATE)
+            val wasRecent = prefs.getBoolean("sortRecent", true)
+            val order = shown.map { it.id }.toMutableList()
+            order.add(to, order.removeAt(from))
+            try {
+                store.reorderWorkouts(order)
+                prefs.edit().putBoolean("sortRecent", false).apply()
+            } finally {
+                render(scroll.scrollY)
+            }
+            announce(if (wasRecent) "Workout moved. Workouts now keep your order." else "Workout moved.")
+        }
+    }
+
+    /** Recent activity lifts the last trained workout to the top; your order keeps every workout where you put it. */
     private fun workoutOrder() {
         val prefs = getPreferences(MODE_PRIVATE)
-        val names = arrayOf("Most recently trained first", "Order created (workouts stay put)")
+        val names = arrayOf("Most recently trained first", "Your order (press and hold to move)")
         val current = if (prefs.getBoolean("sortRecent", true)) 0 else 1
         AlertDialog.Builder(this).setTitle("Sort workouts").setSingleChoiceItems(names, current) { dialog, index ->
             dialog.dismiss()
             if (index == current) return@setSingleChoiceItems
             prefs.edit().putBoolean("sortRecent", index == 0).apply()
             render(scroll.scrollY)
-            announce(if (index == 0) "Workouts sorted by recent activity." else "Workouts kept in the order created.")
+            announce(if (index == 0) "Workouts sorted by recent activity." else "Workouts kept in your order.")
         }.setNegativeButton("Cancel", null).show()
+    }
+
+    /** The raised look of a row picked up by [DragReorder]. */
+    private fun liftRow(item: View, lifted: Boolean) {
+        item.background = if (lifted) colors.shape(colors.raised, dp(12f), colors.primary) else null
+        item.translationZ = if (lifted) dp(8f) else 0f
     }
 
     /**
@@ -1247,10 +1289,7 @@ class MainActivity : Activity() {
         if (workout.exercises.isEmpty()) empty(content, "No exercises yet. Add one from the ⋮ menu.")
         val list = column()
         content.block(list)
-        val reorder = DragReorder(list, scroll, { item, lifted ->
-            item.background = if (lifted) colors.shape(colors.raised, dp(12f), colors.primary) else null
-            item.translationZ = if (lifted) dp(8f) else 0f
-        }) { from, to ->
+        val reorder = DragReorder(list, scroll, ::liftRow) { from, to ->
             transact {
                 val order = workout.exercises.map { it.id }.toMutableList()
                 order.add(to, order.removeAt(from))

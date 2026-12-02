@@ -107,9 +107,12 @@ class Store(context: Context) {
         val prefs = context.getSharedPreferences("store", Context.MODE_PRIVATE)
         val seeded = if (prefs.getBoolean(FIRST_RUN_DONE, false)) merged
             else FirstRun.apply(merged, routines, System.currentTimeMillis(), ::newId)
-        val initial = if (prefs.getBoolean(STRETCHES_PLACED, false)) seeded else FirstRun.placeStretches(seeded, routines)
+        val placed = if (prefs.getBoolean(STRETCHES_PLACED, false)) seeded else FirstRun.placeStretches(seeded, routines)
+        // The stored list is now the custom workout order, newest first; earlier installs kept it oldest first.
+        val initial = if (prefs.getBoolean(WORKOUTS_ORDERED, false)) placed
+            else placed.copy(workouts = placed.workouts.sortedByDescending { it.createdAt })
         if (stored == null || initial != stored) write(initial)
-        prefs.edit().putBoolean(FIRST_RUN_DONE, true).putBoolean(STRETCHES_PLACED, true).apply()
+        prefs.edit().putBoolean(FIRST_RUN_DONE, true).putBoolean(STRETCHES_PLACED, true).putBoolean(WORKOUTS_ORDERED, true).apply()
         initial
     }
 
@@ -154,7 +157,7 @@ class Store(context: Context) {
             newId(), text(name ?: routine?.name ?: "Workout", "Workout name"), System.currentTimeMillis(),
             null, null, routine?.exerciseIds.orEmpty().map(::emptyExercise),
         )
-        current.copy(workouts = current.workouts + result) to result
+        current.copy(workouts = listOf(result) + current.workouts) to result
     }
 
     fun renameWorkout(id: String, name: String) =
@@ -163,6 +166,13 @@ class Store(context: Context) {
     fun deleteWorkout(id: String) = change { current ->
         require(current.workouts.any { it.id == id }) { "Workout not found." }
         current.copy(workouts = current.workouts.filterNot { it.id == id }) to Unit
+    }
+
+    /** Saves the custom workout order; [ids] must name every workout exactly once. */
+    fun reorderWorkouts(ids: List<String>) = change { current ->
+        val byId = current.workouts.associateBy { it.id }
+        require(ids.size == byId.size && ids.toSet() == byId.keys) { "Include every workout exactly once." }
+        current.copy(workouts = ids.map { byId.getValue(it) }) to Unit
     }
 
     fun reorderExercises(workoutId: String, ids: List<String>) =
@@ -354,6 +364,7 @@ class Store(context: Context) {
         val storageLock = Any()
         const val FIRST_RUN_DONE = "first-run-done"
         const val STRETCHES_PLACED = "stretches-placed"
+        const val WORKOUTS_ORDERED = "workouts-ordered"
         const val MAX_SHAKES = 20
     }
 }
