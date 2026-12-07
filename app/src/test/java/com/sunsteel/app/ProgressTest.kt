@@ -97,4 +97,17 @@ class ProgressTest {
         assertEquals(full, zoomedSpan(full, 4f, full, day.toDouble()), 0.0)
         assertEquals(3.0 * day, zoomedSpan(60.0 * day, 40f, 90.0 * day, day.toDouble()), 0.0)
     }
+
+    @Test
+    fun valueAxisLeavesRoomBelowAndAboveTheData() {
+        // 85.5–94.6 kg used to snap to 85–95, putting both ends of the line on the plot's edges.
+        val (low, high, step) = valueAxis(85.5, 94.6, "kg")
+        assertEquals(2.5, step, 0.0)
+        assertEquals(82.5, low, 1e-9)
+        assertEquals(97.5, high, 1e-9)
+        // Data already on a gridline still gets half a step of room; reps stay at or above zero.
+        val (repLow, repHigh, repStep) = valueAxis(8.0, 12.0, "reps")
+        assertTrue(8.0 - repLow >= repStep / 2 && repHigh - 12.0 >= repStep / 2)
+        assertEquals(0.0, valueAxis(0.5, 3.0, "reps").first, 0.0)
+    }
 }

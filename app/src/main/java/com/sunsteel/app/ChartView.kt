@@ -35,6 +35,36 @@ internal fun zoomedSpan(current: Double, factor: Float, full: Double, day: Doubl
     return (current / factor).coerceIn(minSpan, full)
 }
 
+/** Second-based gridline steps for hold times and pace. */
+private val TIME_STEPS = listOf(1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0)
+
+/**
+ * Value axis as (low, high, step): 4–6 readable lines in 1, 2, 2.5 or 5 × 10ⁿ steps. Times step in whole seconds or
+ * minutes; counts (reps, effort, index) never step below 1. The ends snap to gridlines at least half a step beyond the
+ * data, so the lowest and highest points never sit on the plot's edges. An axis of non-negative data never goes below 0.
+ */
+internal fun valueAxis(minValue: Double, maxValue: Double, unit: String): Triple<Double, Double, Double> {
+    val whole = unit in listOf("reps", "/10", "index")
+    // A single value (or a flat line) gets a band around it, so it sits mid-plot between labelled lines.
+    val flat = maxValue - minValue <= 0
+    val spread = if (flat) max(if (whole) 4.0 else 1.0, abs(maxValue) * .2) else maxValue - minValue
+    val roughStep = spread / 4
+    val step = when (unit) {
+        "sec", "s" -> TIME_STEPS.firstOrNull { it >= roughStep } ?: (ceil(roughStep / 3600) * 3600)
+        "min/km" -> TIME_STEPS.map { it / 60 }.firstOrNull { it >= roughStep } ?: ceil(roughStep)
+        else -> {
+            val magnitude = 10.0.pow(floor(log10(roughStep)))
+            val nice = (if (whole) listOf(1.0, 2.0, 5.0, 10.0) else listOf(1.0, 2.0, 2.5, 5.0, 10.0)).map { it * magnitude }.first { it >= roughStep }
+            if (whole) max(1.0, nice) else nice
+        }
+    }
+    val room = if (flat) spread / 2 else step / 2
+    var low = floor((minValue - room) / step) * step
+    val high = ceil((maxValue + room) / step) * step
+    if (minValue >= 0 && low < 0) low = 0.0
+    return Triple(low, high, step)
+}
+
 /** Text shown when a point is selected. [action] labels the tap target that opens the source record. */
 internal data class Callout(val title: String, val lines: List<String>, val action: String?)
 
@@ -200,7 +230,7 @@ internal class TrainingChart(
             return
         }
         val visible = all.filter { it.at >= viewStart && it.at <= viewEnd }.ifEmpty { all }
-        val (low, high, step) = niceRange(visible.minOf { it.value }, visible.maxOf { it.value })
+        val (low, high, step) = valueAxis(visible.minOf { it.value }, visible.maxOf { it.value }, progress.unit)
         val ticks = generateSequence(low) { it + step }.takeWhile { it <= high + step / 2 }.toList()
         textStyle(AXIS_TEXT, palette.secondary)
         val labels = ticks.map { axisLabel(it, step) }
@@ -414,34 +444,6 @@ internal class TrainingChart(
         }
     }
 
-    /**
-     * Rounds the value axis to 4–6 readable lines. Times step in whole seconds or minutes; counts (reps, effort, index)
-     * never step below 1.
-     */
-    private fun niceRange(minValue: Double, maxValue: Double): Triple<Double, Double, Double> {
-        val whole = progress.unit in listOf("reps", "/10", "index")
-        // A single value (or a flat line) gets a band around it, so it sits mid-plot between labelled lines.
-        val flat = maxValue - minValue <= 0
-        val spread = if (flat) max(if (whole) 4.0 else 1.0, abs(maxValue) * .2) else maxValue - minValue
-        val lowest = if (flat) minValue - spread / 2 else minValue
-        val highest = if (flat) maxValue + spread / 2 else maxValue
-        val roughStep = spread / 4
-        val step = when (progress.unit) {
-            "sec", "s" -> TIME_STEPS.firstOrNull { it >= roughStep } ?: (ceil(roughStep / 3600) * 3600)
-            "min/km" -> TIME_STEPS.map { it / 60 }.firstOrNull { it >= roughStep } ?: ceil(roughStep)
-            else -> {
-                val magnitude = 10.0.pow(floor(log10(roughStep)))
-                val nice = (if (whole) listOf(1.0, 2.0, 5.0, 10.0) else listOf(1.0, 2.0, 2.5, 5.0, 10.0)).map { it * magnitude }.first { it >= roughStep }
-                if (whole) max(1.0, nice) else nice
-            }
-        }
-        var low = floor(lowest / step) * step
-        var high = ceil(highest / step) * step
-        if (low == high) { low -= step; high += step }
-        if (minValue >= 0 && low < 0) low = 0.0
-        return Triple(low, high, step)
-    }
-
     private fun describeTarget(target: Target): String =
         describe(progress.series[target.series], target.point).let { (listOf(it.title) + it.lines).joinToString(", ") }
 
@@ -539,7 +541,5 @@ internal class TrainingChart(
         const val NO_TARGET = -1
         /** Axis numbers at the caption step below the 13 sp caption role: readable, yet clear of the data. */
         const val AXIS_TEXT = 12f
-        /** Second-based gridline steps for hold times and pace. */
-        val TIME_STEPS = listOf(1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0)
     }
 }
