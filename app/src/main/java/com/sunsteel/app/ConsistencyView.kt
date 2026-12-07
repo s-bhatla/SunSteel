@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -36,8 +37,8 @@ internal class ConsistencyMetrics(context: Context) {
     val height = (header + step * 7).roundToInt()
 }
 
-/** Steps a color toward the empty-cell color, giving three readable intensities. */
-private fun blend(base: Int, color: Int, share: Float): Int {
+/** Mixes [color] into [base] by [share]; the calendar uses it for three readable intensities, the chart for its axis rule. */
+internal fun blend(base: Int, color: Int, share: Float): Int {
     fun mix(a: Int, b: Int) = (a + (b - a) * share).roundToInt()
     return Color.rgb(mix(Color.red(base), Color.red(color)), mix(Color.green(base), Color.green(color)), mix(Color.blue(base), Color.blue(color)))
 }
@@ -106,7 +107,7 @@ internal fun drawDay(canvas: Canvas, paint: Paint, palette: Palette, rect: RectF
     }
 }
 
-/** Weekday labels beside the grid; stays fixed while the weeks scroll. */
+/** Weekday names beside the grid, one per row in a small monospace; stays fixed while the weeks scroll. */
 internal class DayLabels(context: Context, private val palette: Palette, private val metrics: ConsistencyMetrics) : View(context) {
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
     private val firstDay = Calendar.getInstance().firstDayOfWeek
@@ -114,10 +115,10 @@ internal class DayLabels(context: Context, private val palette: Palette, private
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        ink.textSize = context.dp(11f) * context.resources.configuration.fontScale.coerceAtMost(1.3f)
-        ink.typeface = context.barlow()
+        ink.textSize = context.dp(9f) * context.resources.configuration.fontScale.coerceAtMost(1.3f)
+        ink.typeface = Typeface.MONOSPACE
         val names = (0 until 7).map { label(it) }
-        setMeasuredDimension((names.maxOf { ink.measureText(it) } + context.dp(6f)).roundToInt(), metrics.height)
+        setMeasuredDimension((names.maxOf { ink.measureText(it) } + context.dp(4f)).roundToInt(), metrics.height)
     }
 
     private fun label(row: Int): String {
@@ -127,7 +128,7 @@ internal class DayLabels(context: Context, private val palette: Palette, private
 
     override fun onDraw(canvas: Canvas) {
         ink.color = palette.secondary
-        for (row in listOf(0, 2, 4, 6)) {
+        for (row in 0 until 7) {
             val center = metrics.header + row * metrics.step + metrics.cell / 2
             canvas.drawText(label(row), 0f, center - (ink.descent() + ink.ascent()) / 2, ink)
         }
@@ -135,8 +136,8 @@ internal class DayLabels(context: Context, private val palette: Palette, private
 }
 
 /**
- * A year of training days, one column per week, newest week on the right. Tapping a day reports it;
- * each active day is also a TalkBack virtual view.
+ * A year of training days, one column per week, newest week on the right. Tapping any day reports it;
+ * each day is also a TalkBack virtual view.
  */
 internal class ConsistencyGrid(
     context: Context,
@@ -151,7 +152,6 @@ internal class ConsistencyGrid(
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cells: List<Cell>
     private val months: List<Pair<Float, String>>
-    private val active: List<Cell>
     private val todayCell: Cell?
     private val contentWidth: Float
 
@@ -185,7 +185,6 @@ internal class ConsistencyGrid(
         months = labels
         todayCell = built.lastOrNull()
         contentWidth = built.maxOf { it.rect.right }
-        active = cells.filter { days[dayKey(it.at)]?.any == true }
         val trained = cells.count { days[dayKey(it.at)]?.let { day -> day.workout || day.cardio } == true }
         contentDescription = "Training calendar for the past year, $trained training days. Outlined days had protein shakes. Tap a day to open it."
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -222,8 +221,9 @@ internal class ConsistencyGrid(
         override fun onDown(event: MotionEvent) = true
 
         override fun onSingleTapUp(event: MotionEvent): Boolean {
-            val slop = metrics.gap
-            val hit = active.firstOrNull { RectF(it.rect).apply { inset(-slop, -slop) }.contains(event.x, event.y) } ?: return false
+            // Half the gap on each side, so neighbouring touch targets tile without overlapping.
+            val slop = metrics.gap / 2
+            val hit = cells.firstOrNull { RectF(it.rect).apply { inset(-slop, -slop) }.contains(event.x, event.y) } ?: return false
             playSoundEffect(android.view.SoundEffectConstants.CLICK)
             onPick(hit.at, this@ConsistencyGrid)
             return true
@@ -233,7 +233,7 @@ internal class ConsistencyGrid(
     @Suppress("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent) = gestures.onTouchEvent(event) || super.onTouchEvent(event)
 
-    // Accessibility: one virtual view per active day.
+    // Accessibility: one virtual view per day.
 
     private val accessibility = context.getSystemService(AccessibilityManager::class.java)
     private var focused = -1
@@ -243,9 +243,9 @@ internal class ConsistencyGrid(
         override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfo? {
             if (virtualViewId == HOST_VIEW_ID) return AccessibilityNodeInfo.obtain(this@ConsistencyGrid).also { info ->
                 onInitializeAccessibilityNodeInfo(info)
-                active.indices.forEach { info.addChild(this@ConsistencyGrid, it) }
+                cells.indices.forEach { info.addChild(this@ConsistencyGrid, it) }
             }
-            val cell = active.getOrNull(virtualViewId) ?: return null
+            val cell = cells.getOrNull(virtualViewId) ?: return null
             return AccessibilityNodeInfo.obtain(this@ConsistencyGrid, virtualViewId).apply {
                 setParent(this@ConsistencyGrid)
                 packageName = context.packageName
@@ -271,7 +271,7 @@ internal class ConsistencyGrid(
 
         override fun performAction(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
             if (virtualViewId == HOST_VIEW_ID) return performAccessibilityAction(action, arguments)
-            val cell = active.getOrNull(virtualViewId) ?: return false
+            val cell = cells.getOrNull(virtualViewId) ?: return false
             return when (action) {
                 AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> {
                     focused = virtualViewId
@@ -299,7 +299,7 @@ internal class ConsistencyGrid(
     override fun dispatchHoverEvent(event: MotionEvent): Boolean {
         if (accessibility?.isTouchExplorationEnabled != true) return super.dispatchHoverEvent(event)
         val hit = if (event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) -1
-            else active.indexOfFirst { it.rect.contains(event.x, event.y) }
+            else cells.indexOfFirst { it.rect.contains(event.x, event.y) }
         if (hit != hovered) {
             val previous = hovered
             hovered = hit
@@ -310,7 +310,7 @@ internal class ConsistencyGrid(
     }
 
     private fun send(virtualViewId: Int, type: Int) {
-        val cell = active.getOrNull(virtualViewId) ?: return
+        val cell = cells.getOrNull(virtualViewId) ?: return
         @Suppress("DEPRECATION")
         val event = AccessibilityEvent.obtain(type).apply {
             packageName = context.packageName

@@ -73,4 +73,28 @@ class ProgressTest {
         val state = recurringWorkout()
         assertEquals(state, FirstRun.apply(state, listOf(Routine("push", "Push", listOf("press"))), start) { "unused" })
     }
+
+    @Test
+    fun estimatedMaxUsesMayhewUpToFifteenReps() {
+        val press = listOf(
+            SetEntry("a", start, 100.0, 15, null, false, false),
+            SetEntry("b", start + day, 100.0, 16, null, false, false),
+        )
+        val state = State(classes, listOf(Workout("w", "Push", start, start, start + day, listOf(Exercise("e", "press", start, press)))), emptyList())
+
+        val progress = exerciseHistory(state, classes.first())
+        assertEquals("estimated-max", progress.metric)
+        // 100 × 100 ÷ (52.2 + 41.9 × e^(−0.825)) ≈ 141.7 kg, where Epley would give 150; the 16-rep set is out of range.
+        val points = progress.series.single().points
+        assertEquals(1, points.size)
+        assertEquals(141.7, points.single().value, .05)
+        assertEquals(100.0, estimatedMax(100.0, 1), 0.0)
+    }
+
+    @Test
+    fun pinchOnASinglePointKeepsTheWholeRange() {
+        val full = 2.0 * day
+        assertEquals(full, zoomedSpan(full, 4f, full, day.toDouble()), 0.0)
+        assertEquals(3.0 * day, zoomedSpan(60.0 * day, 40f, 90.0 * day, day.toDouble()), 0.0)
+    }
 }

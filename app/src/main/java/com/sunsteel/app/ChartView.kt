@@ -24,6 +24,16 @@ import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import java.util.Calendar
+
+/**
+ * Visible time span after a pinch by [factor]: no narrower than three days (or 1/60 of the history), no wider than the
+ * whole history. A short history, such as a single point padded to two days, is already narrower than that floor.
+ */
+internal fun zoomedSpan(current: Double, factor: Float, full: Double, day: Double): Double {
+    val minSpan = max(day * 3, full / 60).coerceAtMost(full)
+    return (current / factor).coerceIn(minSpan, full)
+}
 
 /** Text shown when a point is selected. [action] labels the tap target that opens the source record. */
 internal data class Callout(val title: String, val lines: List<String>, val action: String?)
@@ -109,9 +119,8 @@ internal class TrainingChart(
         override fun onScale(detector: ScaleGestureDetector): Boolean {
             val factor = if (detector.previousSpanX > 0) detector.currentSpanX / detector.previousSpanX else detector.scaleFactor
             if (factor <= 0f || !factor.isFinite()) return true
+            val span = zoomedSpan(viewEnd - viewStart, factor, fullEnd - fullStart, day)
             val focus = timeAt(detector.focusX)
-            val minSpan = max(day * 3, (fullEnd - fullStart) / 60)
-            val span = ((viewEnd - viewStart) / factor).coerceIn(minSpan, fullEnd - fullStart)
             val ratio = (focus - viewStart) / (viewEnd - viewStart)
             setViewport(focus - span * ratio, span)
             return true
@@ -193,11 +202,11 @@ internal class TrainingChart(
         val visible = all.filter { it.at >= viewStart && it.at <= viewEnd }.ifEmpty { all }
         val (low, high, step) = niceRange(visible.minOf { it.value }, visible.maxOf { it.value })
         val ticks = generateSequence(low) { it + step }.takeWhile { it <= high + step / 2 }.toList()
-        textStyle(12f, palette.secondary)
-        val labels = ticks.map { valueLabel(it, progress.unit) }
-        plotLeft = labels.maxOf { ink.measureText(it) } + context.dp(12f)
-        plotRight = width - context.dp(12f)
-        val top = context.dp(34f)
+        textStyle(AXIS_TEXT, palette.secondary)
+        val labels = ticks.map { axisLabel(it, step) }
+        plotLeft = labels.maxOf { ink.measureText(it) } + context.dp(10f)
+        plotRight = width - context.dp(14f)
+        val top = context.dp(30f)
         val bottom = height - context.dp(30f)
         fun x(at: Long) = (plotLeft + (at - viewStart) / (viewEnd - viewStart) * plotWidth()).toFloat()
         fun y(value: Double): Float {
@@ -206,20 +215,31 @@ internal class TrainingChart(
         }
 
         unitLabel()?.let { label ->
-            textStyle(12f, palette.secondary)
+            textStyle(AXIS_TEXT, palette.secondary)
             ink.textAlign = Paint.Align.LEFT
-            canvas.drawText(label, context.dp(4f), context.dp(12f), ink)
+            canvas.drawText(label, context.dp(4f), context.dp(14f), ink)
         }
+        // Light hairline grid on both axes; the value axis' base (bottom, or top when flipped) is a stronger rule.
+        val hairline = max(1f, context.dp(.75f))
+        val dates = dateTicks()
+        ink.style = Paint.Style.STROKE
+        ink.strokeWidth = hairline
+        ink.color = palette.divider
+        dates.forEach { (at, _) -> canvas.drawLine(x(at), top, x(at), bottom, ink) }
         ticks.forEachIndexed { index, value ->
-            ink.style = Paint.Style.STROKE
-            ink.color = palette.divider
-            ink.strokeWidth = context.dp(1f)
+            ink.color = if (index == (if (invertY) ticks.lastIndex else 0)) axis else palette.divider
             canvas.drawLine(plotLeft, y(value), plotRight, y(value), ink)
-            textStyle(12f, palette.secondary)
-            ink.textAlign = Paint.Align.RIGHT
-            canvas.drawText(labels[index], plotLeft - context.dp(6f), y(value) + context.dp(4f), ink)
         }
-        drawDateTicks(canvas, height - context.dp(10f))
+        textStyle(AXIS_TEXT, palette.secondary)
+        ink.textAlign = Paint.Align.RIGHT
+        val middle = (ink.descent() + ink.ascent()) / 2
+        ticks.forEachIndexed { index, value -> canvas.drawText(labels[index], plotLeft - context.dp(6f), y(value) - middle, ink) }
+        ink.textAlign = Paint.Align.CENTER
+        dates.forEach { (at, label) ->
+            val half = ink.measureText(label) / 2
+            val px = x(at)
+            if (px - half >= 0 && px + half <= width) canvas.drawText(label, px, bottom + context.dp(18f), ink)
+        }
 
         val nextTargets = mutableListOf<Target>()
         val crowded = visible.size / active.size.coerceAtLeast(1) > plotWidth() / context.dp(14f)
@@ -252,7 +272,7 @@ internal class TrainingChart(
         calloutBox = null
         if (current != null) {
             ink.style = Paint.Style.STROKE
-            ink.color = palette.divider
+            ink.color = palette.outline
             ink.strokeWidth = context.dp(1f)
             canvas.drawLine(current.x, top, current.x, bottom, ink)
             ink.color = seriesColors[current.series % seriesColors.size]
@@ -273,22 +293,64 @@ internal class TrainingChart(
         else -> null
     }
 
-    private fun drawDateTicks(canvas: Canvas, baseline: Float) {
-        textStyle(12f, palette.secondary)
-        val withYear = viewEnd - viewStart > day * 300
-        val sample = dayMonth(System.currentTimeMillis(), withYear)
-        val slot = ink.measureText(sample) + context.dp(24f)
-        val count = max(2, min(6, (plotWidth() / slot).toInt()))
-        for (tick in 0 until count) {
-            val share = tick / (count - 1f)
-            val at = viewStart + share * (viewEnd - viewStart)
-            ink.textAlign = when (tick) {
-                0 -> Paint.Align.LEFT
-                count - 1 -> Paint.Align.RIGHT
-                else -> Paint.Align.CENTER
+    private val dayFormat = java.text.SimpleDateFormat(
+        android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "dMMM"), java.util.Locale.getDefault())
+    private val monthFormat = java.text.SimpleDateFormat(
+        android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "MMM"), java.util.Locale.getDefault())
+    private val yearFormat = java.text.SimpleDateFormat("yyyy", java.util.Locale.getDefault())
+    /** A two-digit day in a long month name sets the width each date label needs. */
+    private val widestDate = dayFormat.format(Calendar.getInstance().apply { set(2026, Calendar.SEPTEMBER, 28) }.time)
+
+    /** One label step on the time axis: [field] advanced by [count], about [approxDays] long. */
+    private data class DateStep(val field: Int, val count: Int, val approxDays: Double)
+
+    /**
+     * Gridline times for the visible range, on whole calendar units (days, week starts, month starts, years),
+     * using the finest step whose labels still fit side by side.
+     */
+    private fun dateTicks(): List<Pair<Long, String>> {
+        textStyle(AXIS_TEXT, palette.secondary)
+        val slot = ink.measureText(widestDate) + context.dp(18f)
+        val room = max(2f, plotWidth() / slot)
+        val span = (viewEnd - viewStart) / day
+        val steps = listOf(
+            DateStep(Calendar.DAY_OF_MONTH, 1, 1.0), DateStep(Calendar.DAY_OF_MONTH, 2, 2.0),
+            DateStep(Calendar.WEEK_OF_YEAR, 1, 7.0), DateStep(Calendar.WEEK_OF_YEAR, 2, 14.0),
+            DateStep(Calendar.MONTH, 1, 30.4), DateStep(Calendar.MONTH, 2, 60.9), DateStep(Calendar.MONTH, 3, 91.3),
+            DateStep(Calendar.MONTH, 6, 182.6), DateStep(Calendar.YEAR, 1, 365.2), DateStep(Calendar.YEAR, 5, 1826.0),
+        )
+        val step = steps.firstOrNull { span / it.approxDays <= room } ?: steps.last()
+        val cursor = Calendar.getInstance().apply {
+            timeInMillis = viewStart.toLong()
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            when (step.field) {
+                Calendar.WEEK_OF_YEAR -> while (get(Calendar.DAY_OF_WEEK) != firstDayOfWeek) add(Calendar.DAY_OF_MONTH, -1)
+                Calendar.MONTH -> {
+                    set(Calendar.DAY_OF_MONTH, 1)
+                    add(Calendar.MONTH, -(get(Calendar.MONTH) % step.count))
+                }
+                Calendar.YEAR -> {
+                    set(Calendar.DAY_OF_YEAR, 1)
+                    add(Calendar.YEAR, -(get(Calendar.YEAR) % step.count))
+                }
             }
-            canvas.drawText(dayMonth(at.toLong(), withYear), plotLeft + share * plotWidth(), baseline, ink)
         }
+        val ticks = mutableListOf<Pair<Long, String>>()
+        while (cursor.timeInMillis <= viewEnd) {
+            val at = cursor.timeInMillis
+            if (at >= viewStart) {
+                val date = java.util.Date(at)
+                // Month ticks name the year on January, so a multi-year range still reads without a year on every label.
+                val label = when (step.field) {
+                    Calendar.MONTH -> if (cursor.get(Calendar.MONTH) == Calendar.JANUARY) yearFormat.format(date) else monthFormat.format(date)
+                    Calendar.YEAR -> yearFormat.format(date)
+                    else -> dayFormat.format(date)
+                }
+                ticks.add(at to label)
+            }
+            cursor.add(step.field, step.count)
+        }
+        return ticks
     }
 
     private fun drawCallout(canvas: Canvas, target: Target, top: Float, bottom: Float) {
@@ -339,14 +401,42 @@ internal class TrainingChart(
         ink.textSize = context.dp(size) * fontScale()
     }
 
-    /** Rounds the value axis to 3–5 readable steps. */
+    /** The value axis' base rule, halfway between the row divider and the input outline. */
+    private val axis = blend(palette.divider, palette.outline, .5f)
+
+    /** Value-axis label at the precision the step needs: "112.5" beside "115.0", pace and holds as minutes and seconds. */
+    private fun axisLabel(value: Double, step: Double): String = when (progress.unit) {
+        "min/km" -> elapsed(value * 60)
+        "sec", "s" -> elapsed(value)
+        else -> {
+            val digits = (0..2).firstOrNull { abs(step * 10.0.pow(it) - Math.round(step * 10.0.pow(it))) < 1e-6 } ?: 2
+            java.text.NumberFormat.getNumberInstance().apply { minimumFractionDigits = digits; maximumFractionDigits = digits }.format(value)
+        }
+    }
+
+    /**
+     * Rounds the value axis to 4–6 readable lines. Times step in whole seconds or minutes; counts (reps, effort, index)
+     * never step below 1.
+     */
     private fun niceRange(minValue: Double, maxValue: Double): Triple<Double, Double, Double> {
-        val raw = (maxValue - minValue).takeIf { it > 0 } ?: max(1.0, abs(maxValue) * .1)
-        val roughStep = raw / 3
-        val magnitude = 10.0.pow(floor(log10(roughStep)))
-        val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0).map { it * magnitude }.first { it >= roughStep }
-        var low = floor(minValue / step) * step
-        var high = ceil(maxValue / step) * step
+        val whole = progress.unit in listOf("reps", "/10", "index")
+        // A single value (or a flat line) gets a band around it, so it sits mid-plot between labelled lines.
+        val flat = maxValue - minValue <= 0
+        val spread = if (flat) max(if (whole) 4.0 else 1.0, abs(maxValue) * .2) else maxValue - minValue
+        val lowest = if (flat) minValue - spread / 2 else minValue
+        val highest = if (flat) maxValue + spread / 2 else maxValue
+        val roughStep = spread / 4
+        val step = when (progress.unit) {
+            "sec", "s" -> TIME_STEPS.firstOrNull { it >= roughStep } ?: (ceil(roughStep / 3600) * 3600)
+            "min/km" -> TIME_STEPS.map { it / 60 }.firstOrNull { it >= roughStep } ?: ceil(roughStep)
+            else -> {
+                val magnitude = 10.0.pow(floor(log10(roughStep)))
+                val nice = (if (whole) listOf(1.0, 2.0, 5.0, 10.0) else listOf(1.0, 2.0, 2.5, 5.0, 10.0)).map { it * magnitude }.first { it >= roughStep }
+                if (whole) max(1.0, nice) else nice
+            }
+        }
+        var low = floor(lowest / step) * step
+        var high = ceil(highest / step) * step
         if (low == high) { low -= step; high += step }
         if (minValue >= 0 && low < 0) low = 0.0
         return Triple(low, high, step)
@@ -447,5 +537,9 @@ internal class TrainingChart(
 
     private companion object {
         const val NO_TARGET = -1
+        /** Axis numbers at the caption step below the 13 sp caption role: readable, yet clear of the data. */
+        const val AXIS_TEXT = 12f
+        /** Second-based gridline steps for hold times and pace. */
+        val TIME_STEPS = listOf(1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0)
     }
 }

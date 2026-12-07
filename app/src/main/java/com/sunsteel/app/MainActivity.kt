@@ -6,7 +6,11 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -17,6 +21,8 @@ import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
 import android.text.Editable
 import android.text.Html
 import android.text.InputType
@@ -41,6 +47,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
@@ -136,7 +143,23 @@ class MainActivity : Activity() {
             saved.getIntArray("scroll")?.let { values -> values.toList().chunked(2).forEach { (depth, y) -> scrollMemory[depth] = y } }
             pendingFocus = saved.getString("focus")
         }
+        val filter = IntentFilter(Updates.INSTALL_STATUS)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(installStatus, filter, RECEIVER_NOT_EXPORTED)
+        else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(installStatus, filter)
         render(scrollMemory[stack.lastIndex] ?: 0)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val release = awaitingInstallPermission ?: return
+        awaitingInstallPermission = null
+        if (packageManager.canRequestPackageInstalls()) downloadUpdate(release)
+        else announce("SunSteel needs permission to install the update. Check for updates again to allow it.", true)
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(installStatus)
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -366,7 +389,7 @@ class MainActivity : Activity() {
             "graph-workout", "graph-exercise", "graph-cardio" -> graphScreen(screen)
             "cardio" -> cardioHome()
             "new-cardio", "edit-cardio" -> cardioEditor(screen)
-            "weight" -> weightScreen()
+            "weight" -> weightScreen(screen)
         }
         val focus = pendingFocus
         pendingFocus = null
@@ -964,7 +987,7 @@ class MainActivity : Activity() {
      */
     private fun home() {
         overflow("More options", "New workout" to { go(Screen("new-workout")) }, "Sort workouts" to { workoutOrder() },
-            "Export history" to { exportHistory() }, "Appearance" to { appearance() })
+            "Export history" to { exportHistory() }, "Appearance" to { appearance() }, "Check for updates" to { checkForUpdates() })
         val sortRecent = getPreferences(MODE_PRIVATE).getBoolean("sortRecent", true)
         val workouts = if (sortRecent) store.workouts.sortedByDescending { it.endAt ?: it.createdAt } else store.workouts
         val banner = SolarDial(this, colors).apply {
@@ -1207,10 +1230,17 @@ class MainActivity : Activity() {
         val box = panel()
         val metrics = ConsistencyMetrics(this)
         val grid = ConsistencyGrid(this, colors, metrics, days, describe = { at ->
-            val entries = dayEntries(at).joinToString("; ") { it.first }
+            val entries = dayEntries(at).joinToString("; ") { it.first }.ifEmpty { "nothing logged" }
             "${calendarDay(at)}: $entries"
         }) { at, _ ->
-            val entries = dayEntries(at)
+            val key = dayKey(at)
+            // A day with nothing logged offers to backfill what can be logged for a past day.
+            val entries = dayEntries(at).ifEmpty {
+                listOf(
+                    "Log protein shakes" to { editShakes(key) },
+                    "Log body weight" to { go(Screen("weight", item = key)) },
+                )
+            }
             if (entries.size == 1) entries.single().second()
             else AlertDialog.Builder(this).setTitle(calendarDay(at))
                 .setItems(entries.map { it.first }.toTypedArray()) { _, index -> entries[index].second() }
@@ -1803,7 +1833,7 @@ class MainActivity : Activity() {
     }
 
     private fun cardioHome() {
-        overflow("More options", "Export history" to { exportHistory() }, "Appearance" to { appearance() })
+        overflow("More options", "Export history" to { exportHistory() }, "Appearance" to { appearance() }, "Check for updates" to { checkForUpdates() })
         titled(content, "Cardio")
         val log = action("Log cardio", primary = true) { go(Screen("new-cardio")) }
         val graph = iconAction(R.drawable.ic_graph, "Cardio progress") { go(Screen("graph-cardio")) }
@@ -1914,14 +1944,14 @@ class MainActivity : Activity() {
     // Body weight
 
     /**
-     * Body weight log: a logging panel for one day (today unless changed), the weight graph and a dated history.
-     * One weight per day; logging a day again replaces it. The stepper starts from the latest weigh-in.
+     * Body weight log: a logging panel for one day (the screen's day, else today, unless changed), the weight graph
+     * and a dated history. One weight per day; logging a day again replaces it. The stepper starts from the latest weigh-in.
      */
-    private fun weightScreen() {
+    private fun weightScreen(screen: Screen) {
         val logs = store.days.filter { it.weightKg != null }.sortedByDescending { it.day }
         bar("Body weight", logs.firstOrNull()?.let { "Last logged ${calendarDay(dayNoon(it.day))}" })
         val today = today()
-        val day = draft("day", today).takeIf { it <= today } ?: today
+        val day = draft("day", screen.item ?: today).takeIf { it <= today } ?: today
         val dayLabel = if (day == today) "Today" else calendarDay(dayNoon(day))
         val entry = logs.find { it.day == day }?.weightKg
 
@@ -2063,6 +2093,156 @@ class MainActivity : Activity() {
                 else announce("SunSteel could not write the export. Try another location.", true)
             }
         }.start()
+    }
+
+    // Updates
+
+    /** A release waiting for the user to allow installs in system settings; the download starts on return. */
+    private var awaitingInstallPermission: Release? = null
+
+    private fun appVersion(): String = @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+    private fun userAgent() = "SunSteel/${appVersion()} (Android)"
+    private fun megabytes(bytes: Long) = String.format(Locale.getDefault(), "%.1f MB", bytes / 1_048_576.0)
+
+    private fun checkForUpdates() {
+        announce("Checking for updates…")
+        val current = appVersion()
+        val agent = userAgent()
+        Thread {
+            val outcome = try {
+                Result.success(Updates.latest(agent))
+            } catch (error: UpdateException) {
+                Result.failure(error)
+            } catch (error: java.io.IOException) {
+                Result.failure(UpdateException("SunSteel could not reach GitHub. Check your connection and try again."))
+            } catch (error: org.json.JSONException) {
+                Result.failure(UpdateException("GitHub sent an unexpected reply. Try again later."))
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                val release = outcome.getOrElse { return@runOnUiThread announce(it.message.orEmpty(), true) }
+                when {
+                    !Updates.isNewer(release.version, current) -> announce("SunSteel $current is the latest version.")
+                    release.apkUrl == null -> announce("SunSteel ${release.version} has no APK attached yet. Try again later.", true)
+                    else -> {
+                        message.visibility = View.GONE
+                        offerUpdate(release, current)
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun offerUpdate(release: Release, current: String) {
+        val size = release.apkSize.takeIf { it > 0 }?.let { " (${megabytes(it)})" }.orEmpty()
+        val notes = Updates.plainNotes(release.notes)
+        AlertDialog.Builder(this).setTitle("SunSteel ${release.version} is available")
+            .setMessage("You have $current. The update$size installs over it and keeps your history." + if (notes.isEmpty()) "" else "\n\n$notes")
+            .setPositiveButton("Download and install") { _, _ -> downloadUpdate(release) }
+            .setNegativeButton("Not now", null).show()
+    }
+
+    /** Downloads with a progress dialog, then hands the APK to Android's installer. Asks once for install permission. */
+    private fun downloadUpdate(release: Release) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            AlertDialog.Builder(this).setTitle("Allow SunSteel to install updates")
+                .setMessage("Android asks once. Turn on Allow from this source, then come back: the download starts on its own.")
+                .setPositiveButton("Open settings") { _, _ ->
+                    awaitingInstallPermission = release
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        awaitingInstallPermission = null
+                        announce("Allow SunSteel to install unknown apps in Android settings, then check for updates again.", true)
+                    }
+                }.setNegativeButton("Cancel", null).show()
+            return
+        }
+        val total = release.apkSize
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            isIndeterminate = total <= 0
+            progressTintList = ColorStateList.valueOf(colors.primary)
+            progressBackgroundTintList = ColorStateList.valueOf(colors.divider)
+            indeterminateTintList = ColorStateList.valueOf(colors.primary)
+        }
+        val status = text(if (total > 0) "0.0 MB of ${megabytes(total)}" else "Starting download…", LABEL, muted = true).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val body = column().apply {
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(bar, LinearLayout.LayoutParams(-1, -2))
+            addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val dialog = AlertDialog.Builder(this).setTitle("Downloading SunSteel ${release.version}").setView(body).setCancelable(false)
+            .setNegativeButton("Cancel") { _, _ -> cancelled.set(true) }.show()
+        val agent = userAgent()
+        Thread {
+            val folder = java.io.File(cacheDir, "updates").apply { deleteRecursively(); mkdirs() }
+            val apk = java.io.File(folder, "SunSteel-${release.version}.apk")
+            var shown = 0L
+            val failure: String? = try {
+                val finished = Updates.download(release, apk, agent, progress = { bytes ->
+                    val now = SystemClock.uptimeMillis()
+                    if (now - shown >= 120 && total > 0) {
+                        shown = now
+                        runOnUiThread {
+                            bar.progress = (bytes * 1000 / total).toInt()
+                            status.text = "${megabytes(bytes)} of ${megabytes(total)}"
+                        }
+                    }
+                }, cancelled = cancelled::get)
+                if (finished) {
+                    runOnUiThread { status.text = "Installing…" }
+                    Updates.install(this, apk)
+                }
+                null
+            } catch (error: UpdateException) {
+                error.message
+            } catch (_: java.io.IOException) {
+                "The download stopped. Check your connection and try again."
+            } catch (_: SecurityException) {
+                "Android did not let SunSteel start the install. Allow it to install unknown apps, then try again."
+            }
+            apk.delete()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                dialog.dismiss()
+                when {
+                    failure != null -> announce(failure, true)
+                    cancelled.get() -> announce("Update cancelled.")
+                }
+            }
+        }.start()
+    }
+
+    /** Install session results. A confirmation request opens Android's install prompt; outcomes land in the message bar. */
+    private val installStatus = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val token = intent.getStringExtra(Updates.TOKEN)
+            if (token == null || token != Updates.installToken) return
+            val result = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+            when (result) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    val confirm = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                        else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                    try {
+                        confirm?.let(::startActivity)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        announce("Android's installer is unavailable on this phone.", true)
+                    }
+                    return
+                }
+                PackageInstaller.STATUS_SUCCESS -> announce("SunSteel is up to date.")
+                PackageInstaller.STATUS_FAILURE_ABORTED -> announce("Update cancelled.")
+                PackageInstaller.STATUS_FAILURE_CONFLICT -> announce("Android kept this version: it is signed with a different key than the GitHub release. Install the release once by hand to switch.", true)
+                PackageInstaller.STATUS_FAILURE_STORAGE -> announce("Not enough free storage to install the update. Free some space and try again.", true)
+                PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> announce("This phone cannot run the new version of SunSteel.", true)
+                PackageInstaller.STATUS_FAILURE_BLOCKED -> announce("Android blocked the update. Check the install permission for SunSteel and try again.", true)
+                else -> announce("The update did not install. Try again.", true)
+            }
+        }
     }
 
     // Progress graphs
@@ -2209,12 +2389,12 @@ class MainActivity : Activity() {
     private fun explain(progress: Progress, requested: String?): Pair<String, String> {
         val name = metricNames[progress.metric] ?: "Progress"
         val auto = if (requested == "auto" || requested == null && progress.metric in listOf("estimated-max", "reps")) {
-            "\n\nAutomatic picks Estimated 1RM once you log a weighted set of 10 reps or fewer, and Reps at each weight otherwise."
+            "\n\nAutomatic picks Estimated 1RM once you log a weighted set of $MAX_ESTIMATE_REPS reps or fewer, and Reps at each weight otherwise."
         } else ""
         val clean = "Easy sets and sets tagged Lost form are left out. Each point is the best set of that day."
         val order = "\n\nLines are split by the exercises done earlier in the workout, because fatigue changes what you can lift."
         val body = when (progress.metric) {
-            "estimated-max" -> "Estimated 1RM = weight × (1 + reps ÷ 30), the Epley formula. A single rep counts as its own weight. Only sets of 1–10 reps are used, because the estimate drifts at higher reps.\n\n$clean$order$auto"
+            "estimated-max" -> "Estimated 1RM = 100 × weight ÷ (52.2 + 41.9 × e^(−0.055 × reps)), the Mayhew equation. Unlike Epley, its curve flattens at higher reps, so sets of 10–15 are not overestimated; it tested as one of the most accurate equations across wide rep ranges. A single rep counts as its own weight. Sets of 1–$MAX_ESTIMATE_REPS reps are used.\n\n$clean$order$auto"
             "reps" -> "Reps per set, with one line for each weight, so more reps at the same weight shows as a rise.\n\n$clean$order$auto"
             "load-at-reps" -> "Weight lifted, with one line for each rep count, so a heavier set of 8 shows as a rise on the 8-rep line.\n\n$clean$order"
             "duration" -> "Longest hold per workout, with one line for each added weight.\n\n$clean$order"

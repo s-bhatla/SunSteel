@@ -126,14 +126,21 @@ private data class SeriesBuilder(
     val counts: MutableMap<String, Int> = mutableMapOf(),
 )
 
-/** Epley estimate; a single rep is its own weight. */
-internal fun estimatedMax(weightKg: Double, reps: Int) = if (reps == 1) weightKg else weightKg * (1 + reps / 30.0)
+/** Highest rep count the 1RM estimate uses; the Mayhew equation was built on sets up to about 15 reps. */
+internal const val MAX_ESTIMATE_REPS = 15
+
+/**
+ * Mayhew et al. (1992): 1RM = 100 × weight ÷ (52.2 + 41.9 × e^(−0.055 × reps)). Its curve flattens at higher reps instead
+ * of climbing in a straight line like Epley, so 12–15 rep sets are not overestimated. A single rep is its own weight.
+ */
+internal fun estimatedMax(weightKg: Double, reps: Int) =
+    if (reps == 1) weightKg else 100 * weightKg / (52.2 + 41.9 * kotlin.math.exp(-0.055 * reps))
 
 internal fun exerciseHistory(state: State, exercise: ExerciseClass, requestedMetric: String? = null): Progress {
     val sessions = sessionsFor(state, exercise.id)
     val allSets = sessions.flatMap { it.sets }
     val weighted = allSets.any { it.weightKg > 0 }
-    val hasLowRepSet = allSets.any { it.weightKg > 0 && it.reps != null && it.reps <= 10 }
+    val hasLowRepSet = allSets.any { it.weightKg > 0 && it.reps != null && it.reps <= MAX_ESTIMATE_REPS }
     val metric = when {
         exercise.type == "timed" -> "duration"
         requestedMetric in listOf("reps", "load-at-reps", "estimated-max") -> checkNotNull(requestedMetric)
@@ -156,7 +163,7 @@ internal fun exerciseHistory(state: State, exercise: ExerciseClass, requestedMet
                 "reps" -> (reps ?: continue).toDouble() to if (weighted) "${decimal(weight)} kg" else ""
                 "load-at-reps" -> weight to quantity(reps ?: continue, "rep")
                 else -> {
-                    if (weight <= 0 || reps == null || reps > 10) continue
+                    if (weight <= 0 || reps == null || reps > MAX_ESTIMATE_REPS) continue
                     estimatedMax(weight, reps) to ""
                 }
             }
