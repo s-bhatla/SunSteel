@@ -50,7 +50,7 @@ The signed APK is written to `app/build/outputs/apk/release/app-release.apk`. Wi
 
 The overflow menu (⋮) in the top app bar holds **New workout**, **Export history**, **Appearance**, which switches between Ember Steel and Red Oxide and remembers the choice, and **Check for updates**.
 
-**Export history** saves a zip wherever you pick in the system file picker. It contains `sunsteel.json`, a complete backup including custom exercises and their photos, plus `sets.csv`, `cardio.csv` and `daily.csv` (body weight and protein shakes per day) for spreadsheets. Dates and times are local, and numbers use a dot as the decimal separator.
+**Export history** saves a zip wherever you pick in the system file picker. It contains `sunsteel.json`, a complete backup including custom exercises and their photos, plus `sets.csv`, `cardio.csv`, `daily.csv` (body weight and protein shakes per day) and `metrics.csv` (folder, metric, unit, date and value) for spreadsheets. Dates and times are local, and numbers use a dot as the decimal separator.
 
 ## Run on the emulator
 
@@ -79,6 +79,8 @@ The progress graph groups lifts by preceding exercises, shown as an arrow sequen
 Unsaved form input survives rotation and theme changes, and leaving an edited form asks before discarding it.
 
 Cardio captures time, distance where relevant, date and effort. Pace is derived from time and distance.
+
+The Metrics tab, left of Workouts, keeps any health number you track over time, such as LDL or waist size. Group metrics in folders, such as Cholesterol or Body measurements; **New folder** sits under the folder list and **New metric** under a folder's metrics. Each metric has a name and a unit: pick one from the list, choose **Custom** to type your own, or choose **No unit**. Changing a metric's unit later relabels its values without converting them. Press and hold a folder or a metric and drag it to reorder; new ones go to the bottom. A metric's page works like the Body weight page: log one value per day for today or, with **Change day**, a missed day, and see a trend graph and a dated history with the change since the value before. The app still opens on Workouts.
 
 The top of the Workouts tab holds only today's controls. The shake stepper's **+** adds a protein shake and **−** removes one. Its badge shows today's count, outlined the same way as today's calendar square. The weight tile opens the Body weight page and shows today's weight once you have logged it. On that page you log one weight per day, starting from your latest weigh-in; **Change day** fills in a missed day. The page also shows a trend graph and a dated history with the change since the previous weigh-in.
 

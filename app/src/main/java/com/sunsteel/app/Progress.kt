@@ -234,3 +234,15 @@ internal fun weightHistory(state: State): Progress {
     )
     return Progress("weight", "kg", series)
 }
+
+/** Metric kind for a user-defined health metric; its [Progress.unit] is the user's free-text unit. */
+internal const val METRIC = "metric"
+
+/** A health metric, one point per logged day. */
+internal fun metricHistory(metric: Metric): Progress {
+    val points = metric.entries.map { Point(dayNoon(it.day), it.value, it.value, logDay = it.day) }
+    val series = if (points.isEmpty()) emptyList() else listOf(
+        Series(metric.id, metric.name, null, "", points, metric = METRIC, unit = metric.unit),
+    )
+    return Progress(METRIC, metric.unit, series)
+}

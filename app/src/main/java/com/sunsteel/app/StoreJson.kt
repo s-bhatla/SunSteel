@@ -20,6 +20,7 @@ internal fun stateFromJson(json: JSONObject): State {
         json.getJSONArray("workouts").objects().map { it.toWorkout() },
         json.getJSONArray("cardio").objects().map { it.toCardio() },
         json.optJSONArray("days")?.objects()?.map { it.toDayLog() }.orEmpty(),
+        json.optJSONArray("folders")?.objects()?.map { it.toFolder() }.orEmpty(),
     )
 }
 
@@ -29,6 +30,7 @@ internal fun stateToJson(state: State): JSONObject = JSONObject().apply {
     put("workouts", JSONArray(state.workouts.map { it.toJson() }))
     put("cardio", JSONArray(state.cardio.map { it.toJson() }))
     put("days", JSONArray(state.days.map { it.toJson() }))
+    put("folders", JSONArray(state.folders.map { it.toJson() }))
 }
 
 private fun JSONObject.toWorkout() = Workout(
@@ -56,6 +58,16 @@ private fun JSONObject.toCardio(): Cardio {
 }
 
 private fun JSONObject.toDayLog() = DayLog(getString("day"), doubleOrNull("weightKg"), optInt("shakes", 0))
+
+private fun JSONObject.toFolder() = MetricFolder(
+    getString("id"), getString("name"),
+    getJSONArray("metrics").objects().map { metric ->
+        Metric(
+            metric.getString("id"), metric.getString("name"), metric.optString("unit", ""),
+            metric.getJSONArray("entries").objects().map { MetricEntry(it.getString("day"), it.getDouble("value")) },
+        )
+    },
+)
 
 private fun ExerciseClass.toJson() = JSONObject().apply {
     put("id", id)
@@ -106,6 +118,19 @@ private fun DayLog.toJson() = JSONObject().apply {
     put("day", day)
     put("weightKg", weightKg ?: JSONObject.NULL)
     put("shakes", shakes)
+}
+
+private fun MetricFolder.toJson() = JSONObject().apply {
+    put("id", id)
+    put("name", name)
+    put("metrics", JSONArray(metrics.map { metric ->
+        JSONObject().apply {
+            put("id", metric.id)
+            put("name", metric.name)
+            put("unit", metric.unit)
+            put("entries", JSONArray(metric.entries.map { JSONObject().put("day", it.day).put("value", it.value) }))
+        }
+    }))
 }
 
 private fun JSONObject.intOrNull(key: String) = if (isNull(key)) null else getInt(key)

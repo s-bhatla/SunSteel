@@ -103,7 +103,10 @@ class MainActivity : Activity() {
 
     private val activities = linkedMapOf("run" to "Run", "walk" to "Walk", "cycling" to "Cycling",
         "rowing" to "Rowing", "swimming" to "Swimming", "other" to "Other cardio")
-    private val editors = setOf("new-workout", "edit-workout", "edit-set", "new-class", "edit-class", "new-cardio", "edit-cardio")
+    private val editors = setOf("new-workout", "edit-workout", "edit-set", "new-class", "edit-class", "new-cardio", "edit-cardio",
+        "new-folder", "edit-folder", "new-metric", "edit-metric")
+    /** Units offered in the metric unit dropdown, after No unit and before Custom. */
+    private val metricUnits = listOf("kg", "lb", "cm", "in", "%", "bpm", "mmHg", "mg/dL", "mmol/L", "ng/mL")
     private val seriesColors get() = listOf(colors.primary, 0xff8ecae2.toInt(), 0xffecce83.toInt(),
         0xffbba8ee.toInt(), 0xff8ed4a4.toInt(), 0xffeca5c4.toInt())
     private val decimalInput = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
@@ -374,7 +377,7 @@ class MainActivity : Activity() {
         page.addView(content, FrameLayout.LayoutParams(if (available > maxWidth) maxWidth else -1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         message = messageBar()
         main.addView(message, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12), dp(4), dp(12), dp(8)) })
-        if (compact && screen.name in listOf("home", "cardio")) main.addView(navigation(true))
+        if (compact && screen.name in listOf("metrics", "home", "cardio")) main.addView(navigation(true))
         setContentView(root)
         root.requestApplyInsets()
         predictiveBack()
@@ -390,6 +393,11 @@ class MainActivity : Activity() {
             "cardio" -> cardioHome()
             "new-cardio", "edit-cardio" -> cardioEditor(screen)
             "weight" -> weightScreen(screen)
+            "metrics" -> metricsHome()
+            "folder" -> folderScreen(screen)
+            "new-folder", "edit-folder" -> folderEditor(screen)
+            "metric" -> metricScreen(screen)
+            "new-metric", "edit-metric" -> metricEditor(screen)
         }
         val focus = pendingFocus
         pendingFocus = null
@@ -561,7 +569,11 @@ class MainActivity : Activity() {
             background = colors.shape(colors.surface, 0f)
             gravity = if (compact) Gravity.CENTER else Gravity.TOP or Gravity.CENTER_HORIZONTAL
             setPadding(dp(8), dp(if (compact) 8 else 16), dp(8), dp(if (compact) 10 else 16))
-            listOf(Triple("home", "Workouts", R.drawable.ic_workouts), Triple("cardio", "Cardio", R.drawable.ic_cardio)).forEachIndexed { index, (key, label, icon) ->
+            listOf(
+                Triple("metrics", "Metrics", R.drawable.ic_metrics),
+                Triple("home", "Workouts", R.drawable.ic_workouts),
+                Triple("cardio", "Cardio", R.drawable.ic_cardio),
+            ).forEachIndexed { index, (key, label, icon) ->
                 val item = navItem(label, icon, key == route) { tab(key) }
                 val params = if (compact) LinearLayout.LayoutParams(0, -2, 1f)
                     else LinearLayout.LayoutParams(-1, -2).apply { if (index > 0) topMargin = dp(12) }
@@ -766,8 +778,10 @@ class MainActivity : Activity() {
         return input
     }
 
-    /** Number input flanked by decrease and increase buttons, for one-handed adjustments between sets. */
-    private fun stepper(parent: LinearLayout, title: String, unit: String?, key: String, initial: String, step: Double, type: Int): EditText {
+    /** Number input flanked by decrease and increase buttons, for one-handed adjustments between sets. [floor] limits the buttons, null for none. */
+    private fun stepper(
+        parent: LinearLayout, title: String, unit: String?, key: String, initial: String, step: Double, type: Int, floor: Double? = 0.0,
+    ): EditText {
         val input = inputBox(type, 20f).apply {
             setText(draft(key, initial))
             setSingleLine(true)
@@ -779,7 +793,7 @@ class MainActivity : Activity() {
         input.onText { remember(key, initial, it); clearFieldError(input) }
         fun nudge(sign: Int) {
             val current = input.numeric() ?: 0.0
-            val next = max(0.0, current + sign * step)
+            val next = (current + sign * step).let { if (floor != null) max(floor, it) else it }
             input.setText(inputNumber(next))
             input.setSelection(input.text.length)
         }
@@ -1018,13 +1032,16 @@ class MainActivity : Activity() {
 
     /** Move choices for long presses that are not drags, such as the TalkBack action. */
     private fun workoutMoves(shown: List<Workout>, index: Int, anchor: View) {
-        val last = shown.lastIndex
-        val choices = mutableListOf<Pair<String, () -> Unit>>()
-        if (index > 1) choices.add("Move to top" to { moveWorkout(shown, index, 0) })
-        if (index > 0) choices.add("Move up" to { moveWorkout(shown, index, index - 1) })
-        if (index < last) choices.add("Move down" to { moveWorkout(shown, index, index + 1) })
-        if (index < last - 1) choices.add("Move to bottom" to { moveWorkout(shown, index, last) })
+        val choices = moveChoices(index, shown.lastIndex) { moveWorkout(shown, index, it) }
         if (choices.isNotEmpty()) menu(anchor, choices)
+    }
+
+    /** Move to top, up, down and to bottom for the item at [index] of a list ending at [last]. */
+    private fun moveChoices(index: Int, last: Int, move: (Int) -> Unit) = buildList<Pair<String, () -> Unit>> {
+        if (index > 1) add("Move to top" to { move(0) })
+        if (index > 0) add("Move up" to { move(index - 1) })
+        if (index < last) add("Move down" to { move(index + 1) })
+        if (index < last - 1) add("Move to bottom" to { move(last) })
     }
 
     /** Saves [shown] with one workout moved as your order; moving while sorted by recent activity switches to it. */
@@ -1196,7 +1213,7 @@ class MainActivity : Activity() {
             listOfNotNull(
                 log.weightKg?.let { kg ->
                     "Body weight · ${bodyWeight(kg)}" to {
-                        pendingFocus = "weight:$key"
+                        pendingFocus = "day:$key"
                         go(Screen("weight"))
                     }
                 },
@@ -1365,11 +1382,7 @@ class MainActivity : Activity() {
                 announce("Exercise moved.")
             }
         }
-        val last = workout.exercises.lastIndex
-        if (index > 1) choices.add("Move to top" to { move(0) })
-        if (index > 0) choices.add("Move up" to { move(index - 1) })
-        if (index < last) choices.add("Move down" to { move(index + 1) })
-        if (index < last - 1) choices.add("Move to bottom" to { move(last) })
+        choices.addAll(moveChoices(index, workout.exercises.lastIndex, ::move))
         choices.add("Remove exercise" to {
             confirm("Remove exercise?", "The sets for this exercise will be removed from this workout.", "Remove") {
                 store.deleteExercise(workout.id, item.id)
@@ -1959,7 +1972,7 @@ class MainActivity : Activity() {
         anchors["weight-panel"] = log
         val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         head.addView(heading(dayLabel), LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(quiet("Change day") { pickWeightDay(day) }.apply { contentDescription = "Change day, $dayLabel" })
+        head.addView(quiet("Change day") { pickDay(day, "weight") }.apply { contentDescription = "Change day, $dayLabel" })
         log.block(head)
         val previous = logs.firstOrNull { it.day != day }
         val summary = when {
@@ -2029,7 +2042,7 @@ class MainActivity : Activity() {
                     ))
                 }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4) })
             }
-            anchors["weight:${item.day}"] = entryRow
+            anchors["day:${item.day}"] = entryRow
             content.block(entryRow)
         }
     }
@@ -2041,17 +2054,329 @@ class MainActivity : Activity() {
         else -> "−${decimal(-delta)} kg"
     }
 
-    private fun pickWeightDay(current: String) {
+    /** Opens a date picker for the day panel; the [input] draft is dropped so the stepper reseeds from the chosen day. */
+    private fun pickDay(current: String, input: String) {
         val instant = Calendar.getInstance().apply { timeInMillis = dayNoon(current) }
         DatePickerDialog(this, { _, year, month, date ->
             val picked = dayKey(Calendar.getInstance().apply { set(year, month, date, 12, 0) }.timeInMillis)
             if (picked == current) return@DatePickerDialog
             drafts[draftKey("day")] = picked
-            forget("weight")
+            forget(input)
             render(scroll.scrollY)
         }, instant.get(Calendar.YEAR), instant.get(Calendar.MONTH), instant.get(Calendar.DAY_OF_MONTH)).apply {
             datePicker.maxDate = System.currentTimeMillis()
         }.show()
+    }
+
+    // Metrics
+
+    private fun findFolder(id: String?) = store.folders.find { it.id == id }
+
+    /** The folder and metric a "folderId/metricId" screen item names. */
+    private fun findMetric(screen: Screen): Pair<MetricFolder, Metric>? {
+        val folder = findFolder(screen.item?.substringBefore('/')) ?: return null
+        val metric = folder.metrics.find { it.id == screen.item?.substringAfter('/') } ?: return null
+        return folder to metric
+    }
+
+    /** "112 mg/dL", "18%", or the bare number for a metric without a unit. */
+    private fun metricValue(value: Double, unit: String) = when (unit) {
+        "" -> decimal(value)
+        "%" -> "${decimal(value)}%"
+        else -> "${decimal(value)} $unit"
+    }
+
+    /** "+3", "−9" or "no change", against the value before. Uncoloured: whether lower is better depends on the metric. */
+    private fun metricChange(delta: Double) = when {
+        kotlin.math.abs(delta) < 0.005 -> "no change"
+        delta > 0 -> "+${decimal(delta)}"
+        else -> "−${decimal(-delta)}"
+    }
+
+    /** "112 mg/dL · 12 Nov · −9 since 3 Aug" for the latest value. */
+    private fun metricSummary(metric: Metric): String {
+        val last = metric.entries.lastOrNull() ?: return "No values yet"
+        val before = metric.entries.getOrNull(metric.entries.lastIndex - 1)
+        return listOfNotNull(
+            metricValue(last.value, metric.unit), calendarDay(dayNoon(last.day)),
+            before?.let { "${metricChange(last.value - it.value)} since ${calendarDay(dayNoon(it.day))}" },
+        ).joinToString(" · ")
+    }
+
+    private fun folderSummary(folder: MetricFolder): String {
+        if (folder.metrics.isEmpty()) return "No metrics yet"
+        val last = folder.metrics.flatMap { it.entries }.maxOfOrNull { it.day }
+        return listOfNotNull(quantity(folder.metrics.size, "metric"), last?.let { "last logged ${calendarDay(dayNoon(it))}" }).joinToString(" · ")
+    }
+
+    /** Health metric folders in the user's order; press and hold a folder to move it. */
+    private fun metricsHome() {
+        overflow("More options", "Export history" to { exportHistory() }, "Appearance" to { appearance() }, "Check for updates" to { checkForUpdates() })
+        titled(content, "Metrics")
+        val folders = store.folders
+        if (folders.isEmpty()) {
+            content.block(action("New folder", primary = true) { go(Screen("new-folder")) }, bottom = 16)
+            empty(content, "Group health numbers you track over time, such as Cholesterol or Body measurements.")
+            return
+        }
+        val list = column()
+        content.block(list)
+        fun move(from: Int, to: Int) = transact {
+            val order = folders.map { it.id }.toMutableList()
+            order.add(to, order.removeAt(from))
+            try {
+                store.reorderFolders(order)
+            } finally {
+                render(scroll.scrollY)
+            }
+            announce("Folder moved.")
+        }
+        val reorder = DragReorder(list, scroll, ::liftRow, ::move)
+        folders.forEachIndexed { index, folder ->
+            val holder = column()
+            rule(holder)
+            val open = row(folder.name, folderSummary(folder)) { go(Screen("folder", item = folder.id)) }.apply {
+                background = colors.touch(Color.TRANSPARENT, dp(8f))
+            }
+            holder.block(open)
+            list.block(holder)
+            reorder.attach(open, holder) {
+                val choices = moveChoices(index, folders.lastIndex) { move(index, it) }
+                if (choices.isNotEmpty()) menu(open, choices)
+            }
+        }
+        rule(content)
+        content.addView(quiet("New folder") { go(Screen("new-folder")) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
+    }
+
+    /** One folder's metrics, each with its latest value; press and hold a metric to move it. */
+    private fun folderScreen(screen: Screen) {
+        val folder = findFolder(screen.item) ?: return unavailable()
+        bar(folder.name, quantity(folder.metrics.size, "metric").takeIf { folder.metrics.isNotEmpty() })
+        val values = folder.metrics.sumOf { it.entries.size }
+        overflow("Folder options",
+            "New metric" to { go(Screen("new-metric", item = folder.id)) },
+            "Rename folder" to { go(Screen("edit-folder", item = folder.id)) },
+            "Delete folder" to {
+                val body = if (folder.metrics.isEmpty()) "This removes ${folder.name}."
+                    else "This removes ${folder.name} with its ${quantity(folder.metrics.size, "metric")} and ${quantity(values, "logged value")}."
+                confirm("Delete folder?", body) {
+                    store.deleteFolder(folder.id)
+                    tab("metrics")
+                    announce("Folder deleted.")
+                }
+            })
+        if (folder.metrics.isEmpty()) {
+            content.block(action("New metric", primary = true) { go(Screen("new-metric", item = folder.id)) }, bottom = 16)
+            empty(content, "Add the numbers you track in this folder, such as LDL or Waist.")
+            return
+        }
+        val list = column()
+        content.block(list)
+        fun move(from: Int, to: Int) = transact {
+            val order = folder.metrics.map { it.id }.toMutableList()
+            order.add(to, order.removeAt(from))
+            try {
+                store.reorderMetrics(folder.id, order)
+            } finally {
+                render(scroll.scrollY)
+            }
+            announce("Metric moved.")
+        }
+        val reorder = DragReorder(list, scroll, ::liftRow, ::move)
+        folder.metrics.forEachIndexed { index, metric ->
+            val holder = column()
+            rule(holder)
+            val open = row(metric.name, metricSummary(metric)) { go(Screen("metric", item = "${folder.id}/${metric.id}")) }.apply {
+                background = colors.touch(Color.TRANSPARENT, dp(8f))
+            }
+            holder.block(open)
+            list.block(holder)
+            reorder.attach(open, holder) {
+                val choices = moveChoices(index, folder.metrics.lastIndex) { move(index, it) }
+                if (choices.isNotEmpty()) menu(open, choices)
+            }
+        }
+        rule(content)
+        content.addView(quiet("New metric") { go(Screen("new-metric", item = folder.id)) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
+    }
+
+    private fun folderEditor(screen: Screen) {
+        val existing = findFolder(screen.item)
+        if (screen.name == "edit-folder" && existing == null) return unavailable()
+        bar(if (existing != null) "Rename folder" else "New folder")
+        val name = field(content, "Folder name", "name", existing?.name.orEmpty(), hint = "e.g. Cholesterol")
+        content.block(action(if (existing == null) "Create folder" else "Save name", primary = true) {
+            transact {
+                if (name.text.isBlank()) throw FieldError(name, "Enter a name for the folder.")
+                val created = try {
+                    if (existing != null) null.also { store.renameFolder(existing.id, name.text.toString()) }
+                    else store.createFolder(name.text.toString())
+                } catch (error: IllegalArgumentException) {
+                    throw FieldError(name, error.message ?: "Choose another name.")
+                }
+                if (created != null) {
+                    replaceTop(Screen("folder", item = created.id))
+                    announce("Folder created.")
+                } else {
+                    leave()
+                    announce("Folder renamed.")
+                }
+            }
+        }, 14)
+    }
+
+    /** Name and unit. Changing a unit relabels the metric's values; it never converts them. */
+    private fun metricEditor(screen: Screen) {
+        val folder = findFolder(screen.item?.substringBefore('/')) ?: return unavailable()
+        val existing = if (screen.name == "edit-metric") findMetric(screen)?.second ?: return unavailable() else null
+        bar(if (existing != null) "Edit metric" else "New metric", folder.name)
+        val name = field(content, "Name", "name", existing?.name.orEmpty(), hint = "e.g. LDL")
+        val initialUnit = existing?.unit.orEmpty()
+        val preset = initialUnit.isEmpty() || initialUnit in metricUnits
+        val options = linkedMapOf("" to "No unit").apply {
+            metricUnits.forEach { put(it, it) }
+            put(CUSTOM_UNIT, "Custom")
+        }
+        val custom = column()
+        var unitChoice = ""
+        choose(content, "Unit", "unit", options, if (preset) initialUnit else CUSTOM_UNIT) { choice ->
+            unitChoice = choice
+            custom.visibility = if (choice == CUSTOM_UNIT) View.VISIBLE else View.GONE
+        }
+        val customUnit = field(custom, "Custom unit", "custom-unit", if (preset) "" else initialUnit, hint = "e.g. IU/L")
+        content.block(custom)
+        if (existing != null && existing.entries.isNotEmpty()) {
+            content.block(text("Changing the unit relabels your values; it doesn't convert them.", CAPTION, muted = true), 6)
+        }
+        content.block(action(if (existing == null) "Create metric" else "Save metric", primary = true) {
+            transact {
+                if (name.text.isBlank()) throw FieldError(name, "Enter a name for the metric.")
+                val unit = if (unitChoice == CUSTOM_UNIT) customUnit.text.toString().trim() else unitChoice
+                if (unitChoice == CUSTOM_UNIT && unit.isEmpty()) throw FieldError(customUnit, "Enter a unit, or choose No unit.")
+                if (unit.length > 20) throw FieldError(customUnit, "Keep the unit to 20 characters or fewer.")
+                val saved = try {
+                    store.saveMetric(folder.id, name.text.toString(), unit, existing?.id)
+                } catch (error: IllegalArgumentException) {
+                    throw FieldError(name, error.message ?: "Choose another name.")
+                }
+                if (existing != null) {
+                    leave()
+                    announce("Metric saved.")
+                } else {
+                    replaceTop(Screen("metric", item = "${folder.id}/${saved.id}"))
+                    announce("Metric created.")
+                }
+            }
+        }, 14)
+    }
+
+    /** Built like the body weight page: a logging panel for one day, then the trend and a dated history. */
+    private fun metricScreen(screen: Screen) {
+        val (folder, metric) = findMetric(screen) ?: return unavailable()
+        val logs = metric.entries.asReversed()
+        bar(metric.name, listOfNotNull(folder.name, logs.firstOrNull()?.let { "last logged ${calendarDay(dayNoon(it.day))}" }).joinToString(" · "))
+        overflow("Metric options",
+            "Edit metric" to { go(Screen("edit-metric", item = screen.item)) },
+            "Delete metric" to {
+                val body = if (logs.isEmpty()) "This removes ${metric.name}."
+                    else "This removes ${metric.name} and its ${quantity(logs.size, "logged value")}."
+                confirm("Delete metric?", body) {
+                    store.deleteMetric(folder.id, metric.id)
+                    leave()
+                    announce("Metric deleted.")
+                }
+            })
+        val today = today()
+        val day = draft("day", today).takeIf { it <= today } ?: today
+        val dayLabel = if (day == today) "Today" else calendarDay(dayNoon(day))
+        val entry = logs.find { it.day == day }
+
+        val log = panel().apply { tag = "${metric.name} for ${dayLabel.lowercase(Locale.getDefault())}" }
+        anchors["metric-panel"] = log
+        val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        head.addView(heading(dayLabel), LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(quiet("Change day") { pickDay(day, "value") }.apply { contentDescription = "Change day, $dayLabel" })
+        log.block(head)
+        val previous = logs.firstOrNull { it.day != day }
+        val summary = when {
+            entry != null -> SpannableStringBuilder("Logged · ").apply {
+                setSpan(ForegroundColorSpan(colors.secondary), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                append(metricValue(entry.value, metric.unit))
+            }
+            previous != null -> SpannableStringBuilder("Last time · ${calendarDay(dayNoon(previous.day))}   ").apply {
+                setSpan(ForegroundColorSpan(colors.secondary), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                append(metricValue(previous.value, metric.unit))
+            }
+            else -> null
+        }
+        if (summary != null) log.block(text(summary, LABEL), 4)
+        val seed = entry?.value ?: logs.firstOrNull()?.value
+        val step = if (seed != null && seed % 1 != 0.0) 0.1 else 1.0
+        val value = stepper(log, "Value", metric.unit.ifEmpty { null }, "value", seed?.let(::inputNumber).orEmpty(), step,
+            decimalInput or InputType.TYPE_NUMBER_FLAG_SIGNED, floor = null)
+        fun save() = transact {
+            val number = value.numeric() ?: throw FieldError(value, "Enter a number, such as ${seed?.let(::inputNumber) ?: "112"}.")
+            val rounded = Math.round(number * 100) / 100.0
+            try {
+                store.saveMetricValue(folder.id, metric.id, day, rounded)
+            } catch (error: IllegalArgumentException) {
+                throw FieldError(value, error.message ?: "Enter a number.")
+            }
+            forget("value", "day")
+            hideKeyboard()
+            render(scroll.scrollY)
+            announce(if (entry == null) "Logged ${metricValue(rounded, metric.unit)}." else "Updated to ${metricValue(rounded, metric.unit)}.")
+        }
+        value.imeOptions = EditorInfo.IME_ACTION_DONE
+        value.setOnEditorActionListener { _, id, event ->
+            val enter = event?.keyCode == android.view.KeyEvent.KEYCODE_ENTER
+            if (enter && event.action != android.view.KeyEvent.ACTION_DOWN) return@setOnEditorActionListener true
+            if (id == EditorInfo.IME_ACTION_DONE || enter) { save(); true } else false
+        }
+        log.block(action(if (entry == null) "Log ${metric.name}" else "Update ${metric.name}", primary = true) { save() }.apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }, 14)
+        content.block(log)
+
+        section(content, "Trend")
+        val plot = column()
+        content.block(plot)
+        drawGraph(plot, column(), store.metricProgress(metric), "Your graph starts with your first value.", legend = false)
+
+        section(content, "History")
+        if (logs.isEmpty()) empty(content, "Values appear here, newest first.")
+        logs.forEachIndexed { index, item ->
+            val label = metricValue(item.value, metric.unit)
+            val date = calendarDay(dayNoon(item.day))
+            val change = logs.getOrNull(index + 1)?.let { metricChange(item.value - it.value) }
+            rule(content)
+            val entryRow = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                tag = "$label on $date"
+                addView(row(label, listOfNotNull(date, change).joinToString(" · ")), LinearLayout.LayoutParams(0, -2, 1f))
+                addView(iconAction(R.drawable.ic_more, "Options for $label on $date", colors.secondary) { anchor ->
+                    menu(anchor, listOf(
+                        "Edit value" to {
+                            drafts[draftKey("day")] = item.day
+                            forget("value")
+                            pendingFocus = "metric-panel"
+                            render()
+                        },
+                        "Delete value" to {
+                            confirm("Delete value?", "This removes $label on $date from your log and graph.") {
+                                store.deleteMetricValue(folder.id, metric.id, item.day)
+                                render(scroll.scrollY)
+                                announce("Value deleted.")
+                            }
+                        },
+                    ))
+                }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4) })
+            }
+            anchors["day:${item.day}"] = entryRow
+            content.block(entryRow)
+        }
     }
 
     // Export
@@ -2340,11 +2665,11 @@ class MainActivity : Activity() {
     private fun callout(progress: Progress, series: Series, point: Point): Callout {
         val multiple = progress.series.size > 1
         if (point.logDay != null) {
-            val index = series.points.indexOf(point)
-            val change = series.points.getOrNull(index - 1)?.let { before ->
-                "${weightChange(point.value - before.value)} since ${calendarDay(before.at)}"
-            }
-            return Callout(bodyWeight(point.value), listOfNotNull(calendarDay(point.at), change), "Show in list")
+            val metric = series.metric == METRIC
+            fun change(delta: Double) = if (metric) metricChange(delta) else weightChange(delta)
+            val before = series.points.getOrNull(series.points.indexOf(point) - 1)
+            val title = if (metric) metricValue(point.value, series.unit.orEmpty()) else bodyWeight(point.value)
+            return Callout(title, listOfNotNull(calendarDay(point.at), before?.let { "${change(point.value - it.value)} since ${calendarDay(it.at)}" }), "Show in list")
         }
         if (point.cardioId != null) {
             val title = listOfNotNull(point.distanceKm?.let { "${decimal(it)} km" }, point.durationSeconds?.let(::elapsed)).joinToString(" · ")
@@ -2364,7 +2689,7 @@ class MainActivity : Activity() {
     private fun openPoint(series: Series, point: Point) {
         val screen = stack.last()
         point.logDay?.let { day ->
-            focusOn("weight:$day")
+            focusOn("day:$day")
             return
         }
         point.cardioId?.let { id ->
@@ -2529,6 +2854,8 @@ class MainActivity : Activity() {
     private companion object {
         const val PHOTO_REQUEST = 7
         const val EXPORT_REQUEST = 8
+        /** Unit dropdown key that reveals the custom unit field; never stored. */
+        const val CUSTOM_UNIT = "custom"
         const val TITLE = 28f
         const val HEADING = 20f
         const val ROW = 17f

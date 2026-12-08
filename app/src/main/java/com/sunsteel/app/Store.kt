@@ -60,11 +60,21 @@ data class DayLog(
     val shakes: Int,
 )
 
+/** One day's value for a metric; logging the same day again replaces it. */
+data class MetricEntry(val day: String, val value: Double)
+
+/** A tracked health number. [unit] is free text shown beside every value, empty for none; [entries] are sorted by day. */
+data class Metric(val id: String, val name: String, val unit: String, val entries: List<MetricEntry>)
+
+/** A user-named group of metrics, such as Cholesterol. Folders and their metrics keep the user's order. */
+data class MetricFolder(val id: String, val name: String, val metrics: List<Metric>)
+
 internal data class State(
     val exerciseClasses: List<ExerciseClass>,
     val workouts: List<Workout>,
     val cardio: List<Cardio>,
     val days: List<DayLog> = emptyList(),
+    val folders: List<MetricFolder> = emptyList(),
 )
 
 class Store(context: Context) {
@@ -120,6 +130,7 @@ class Store(context: Context) {
     val workouts get() = state.workouts
     val cardio get() = state.cardio
     val days get() = state.days
+    val folders get() = state.folders
 
     private fun read(): State? {
         val stream = try {
@@ -292,6 +303,93 @@ class Store(context: Context) {
     fun exportTo(output: java.io.OutputStream, activityNames: Map<String, String>) =
         writeArchive(synchronized(storageLock) { state }, activityNames, output)
 
+    /** Adds a folder at the end of the list. */
+    fun createFolder(name: String): MetricFolder = change { current ->
+        val cleaned = text(name, "Folder name")
+        require(current.folders.none { it.name.equals(cleaned, ignoreCase = true) }) { "A folder with that name already exists." }
+        val folder = MetricFolder(newId(), cleaned, emptyList())
+        current.copy(folders = current.folders + folder) to folder
+    }
+
+    fun renameFolder(id: String, name: String) = change { current ->
+        val cleaned = text(name, "Folder name")
+        require(current.folders.none { it.id != id && it.name.equals(cleaned, ignoreCase = true) }) { "A folder with that name already exists." }
+        putFolder(current, id) { it.copy(name = cleaned) } to Unit
+    }
+
+    fun deleteFolder(id: String) = change { current ->
+        require(current.folders.any { it.id == id }) { "Folder not found." }
+        current.copy(folders = current.folders.filterNot { it.id == id }) to Unit
+    }
+
+    /** Saves the folder order; [ids] must name every folder exactly once. */
+    fun reorderFolders(ids: List<String>) = change { current ->
+        val byId = current.folders.associateBy { it.id }
+        require(ids.size == byId.size && ids.toSet() == byId.keys) { "Include every folder exactly once." }
+        current.copy(folders = ids.map { byId.getValue(it) }) to Unit
+    }
+
+    /** Creates a metric at the end of [folderId], or renames and relabels metric [id]; values are never converted. */
+    fun saveMetric(folderId: String, name: String, unit: String, id: String? = null): Metric = change { current ->
+        val cleaned = text(name, "Metric name")
+        val cleanedUnit = unit.trim()
+        require(cleanedUnit.length <= 20) { "Unit must be 20 characters or fewer." }
+        var saved: Metric? = null
+        val next = putFolder(current, folderId) { folder ->
+            require(folder.metrics.none { it.id != id && it.name.equals(cleaned, ignoreCase = true) }) {
+                "A metric with that name is already in this folder."
+            }
+            val metrics = if (id == null) folder.metrics + Metric(newId(), cleaned, cleanedUnit, emptyList()).also { saved = it }
+                else folder.metrics.map { if (it.id == id) it.copy(name = cleaned, unit = cleanedUnit).also { saved = it } else it }
+            folder.copy(metrics = metrics)
+        }
+        next to (saved ?: errorFor("Metric"))
+    }
+
+    fun deleteMetric(folderId: String, id: String) = change { current ->
+        putFolder(current, folderId) { folder ->
+            require(folder.metrics.any { it.id == id }) { "Metric not found." }
+            folder.copy(metrics = folder.metrics.filterNot { it.id == id })
+        } to Unit
+    }
+
+    /** Saves the metric order within a folder; [ids] must name every metric in it exactly once. */
+    fun reorderMetrics(folderId: String, ids: List<String>) = change { current ->
+        putFolder(current, folderId) { folder ->
+            val byId = folder.metrics.associateBy { it.id }
+            require(ids.size == byId.size && ids.toSet() == byId.keys) { "Include every metric exactly once." }
+            folder.copy(metrics = ids.map { byId.getValue(it) })
+        } to Unit
+    }
+
+    /** Records [value] for [day], replacing any earlier value that day. */
+    fun saveMetricValue(folderId: String, id: String, day: String, value: Double) = change { current ->
+        require(day.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) { "Choose a valid day." }
+        require(value.isFinite() && kotlin.math.abs(value) <= 1_000_000_000.0) { "Enter a number, such as 112." }
+        putMetric(current, folderId, id) { metric ->
+            metric.copy(entries = (metric.entries.filterNot { it.day == day } + MetricEntry(day, value)).sortedBy { it.day })
+        } to Unit
+    }
+
+    fun deleteMetricValue(folderId: String, id: String, day: String) = change { current ->
+        putMetric(current, folderId, id) { metric ->
+            require(metric.entries.any { it.day == day }) { "Value not found." }
+            metric.copy(entries = metric.entries.filterNot { it.day == day })
+        } to Unit
+    }
+
+    private fun putFolder(current: State, id: String, update: (MetricFolder) -> MetricFolder): State {
+        val folder = current.folders.find { it.id == id } ?: errorFor("Folder")
+        val updated = update(folder)
+        return current.copy(folders = current.folders.map { if (it.id == id) updated else it })
+    }
+
+    private fun putMetric(current: State, folderId: String, id: String, update: (Metric) -> Metric) =
+        putFolder(current, folderId) { folder ->
+            require(folder.metrics.any { it.id == id }) { "Metric not found." }
+            folder.copy(metrics = folder.metrics.map { if (it.id == id) update(it) else it })
+        }
+
     fun saveExerciseClass(
         name: String,
         type: String,
@@ -331,6 +429,8 @@ class Store(context: Context) {
         cardioHistory(state, slug(activity), metric)
 
     fun weightProgress(): Progress = weightHistory(state)
+
+    fun metricProgress(metric: Metric): Progress = metricHistory(metric)
 
     /** Applies [update] to one day's log; a day with no weight and no shakes is dropped. */
     private fun putDay(current: State, day: String, update: (DayLog) -> DayLog): State {

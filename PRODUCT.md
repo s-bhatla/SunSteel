@@ -24,7 +24,7 @@ Exercise rep ranges differ. The lifter may log easy sets before a heavy effort a
 
 ## Capabilities and Constraints
 
-Workouts group timed or counted exercise sets. Exercise definitions hold a name, form notes and photos, and canonical muscle selections. Running and other cardio records include time, distance where applicable, calculated pace, and optional effort. Daily logs hold one body weight per day and that day's protein shake count.
+Workouts group timed or counted exercise sets. Exercise definitions hold a name, form notes and photos, and canonical muscle selections. Running and other cardio records include time, distance where applicable, calculated pace, and optional effort. Daily logs hold one body weight per day and that day's protein shake count. Health metrics, such as LDL or waist size, sit in user-named folders; each metric has a unit and holds one value per day.
 
 Progress compares logged work under similar order. Personal bests preserve tradeoffs between load and reps. Training records and attachments stay in private local app storage; the lifter can export all of it as a zip through the system file picker.
 

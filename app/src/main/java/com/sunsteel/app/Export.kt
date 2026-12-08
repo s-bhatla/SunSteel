@@ -10,7 +10,7 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Writes the full history as a zip: `sunsteel.json`, a complete backup in the app's storage format (custom
- * exercises and their photos included), plus `sets.csv`, `cardio.csv` and `daily.csv` for spreadsheets.
+ * exercises and their photos included), plus `sets.csv`, `cardio.csv`, `daily.csv` and `metrics.csv` for spreadsheets.
  * Dates and times are local; numbers use a dot decimal separator. Closes [output].
  */
 internal fun writeArchive(state: State, activityNames: Map<String, String>, output: OutputStream) {
@@ -36,6 +36,9 @@ internal fun writeArchive(state: State, activityNames: Map<String, String>, outp
     val daily = state.days.sortedBy { it.day }.map { log ->
         listOf(log.day, log.weightKg?.let(::plain), log.shakes.toString())
     }
+    val metrics = state.folders.flatMap { folder ->
+        folder.metrics.flatMap { metric -> metric.entries.map { listOf(folder.name, metric.name, metric.unit, it.day, plain(it.value)) } }
+    }
 
     ZipOutputStream(output.buffered()).use { zip ->
         fun entry(name: String, text: String) {
@@ -47,6 +50,7 @@ internal fun writeArchive(state: State, activityNames: Map<String, String>, outp
         entry("sets.csv", csv(listOf("date", "time", "workout", "exercise", "weight_kg", "reps", "seconds", "easy_set", "lost_form"), sets))
         entry("cardio.csv", csv(listOf("date", "time", "activity", "distance_km", "duration_seconds", "pace_seconds_per_km", "effort"), cardio))
         entry("daily.csv", csv(listOf("date", "weight_kg", "protein_shakes"), daily))
+        entry("metrics.csv", csv(listOf("folder", "metric", "unit", "date", "value"), metrics))
     }
 }
 

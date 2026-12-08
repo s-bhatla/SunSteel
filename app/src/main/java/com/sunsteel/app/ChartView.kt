@@ -95,6 +95,8 @@ internal class TrainingChart(
     private var focusedTarget = NO_TARGET
     private var hoveredTarget = NO_TARGET
     private val invertY = progress.metric == "pace"
+    /** Unit that picks the axis steps and label format; a health metric's free-text unit ("s", "reps") must not switch to times or counts. */
+    private val scaleUnit = if (progress.metric == METRIC) "" else progress.unit
 
     /** Called when gestures change the visible range, so range controls can drop their selection. */
     var onViewportChanged: (() -> Unit)? = null
@@ -230,7 +232,7 @@ internal class TrainingChart(
             return
         }
         val visible = all.filter { it.at >= viewStart && it.at <= viewEnd }.ifEmpty { all }
-        val (low, high, step) = valueAxis(visible.minOf { it.value }, visible.maxOf { it.value }, progress.unit)
+        val (low, high, step) = valueAxis(visible.minOf { it.value }, visible.maxOf { it.value }, scaleUnit)
         val ticks = generateSequence(low) { it + step }.takeWhile { it <= high + step / 2 }.toList()
         textStyle(AXIS_TEXT, palette.secondary)
         val labels = ticks.map { axisLabel(it, step) }
@@ -320,7 +322,7 @@ internal class TrainingChart(
         "min/km" -> if (invertY) "min/km · faster at top" else "min/km"
         "/10" -> "effort"
         "index" -> "first = 100"
-        else -> null
+        else -> progress.unit.takeIf { progress.metric == METRIC && it.isNotEmpty() }
     }
 
     private val dayFormat = java.text.SimpleDateFormat(
@@ -435,7 +437,7 @@ internal class TrainingChart(
     private val axis = blend(palette.divider, palette.outline, .5f)
 
     /** Value-axis label at the precision the step needs: "112.5" beside "115.0", pace and holds as minutes and seconds. */
-    private fun axisLabel(value: Double, step: Double): String = when (progress.unit) {
+    private fun axisLabel(value: Double, step: Double): String = when (scaleUnit) {
         "min/km" -> elapsed(value * 60)
         "sec", "s" -> elapsed(value)
         else -> {
