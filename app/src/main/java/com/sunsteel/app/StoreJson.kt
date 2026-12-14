@@ -11,6 +11,7 @@ internal fun JSONArray.strings() = List(length()) { index -> getString(index) }
 internal fun JSONObject.toExerciseClass() = ExerciseClass(
     getString("id"), getString("name"), optString("notes", ""),
     optJSONArray("images")?.strings().orEmpty(), getJSONArray("muscles").strings(), getString("type"),
+    optBoolean("stretch"),
 )
 
 internal fun stateFromJson(json: JSONObject): State {
@@ -76,6 +77,7 @@ private fun ExerciseClass.toJson() = JSONObject().apply {
     put("images", JSONArray(images))
     put("muscles", JSONArray(muscles))
     put("type", type)
+    put("stretch", stretch)
 }
 
 private fun Workout.toJson() = JSONObject().apply {

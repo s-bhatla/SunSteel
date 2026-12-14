@@ -53,4 +53,13 @@ internal object FirstRun {
             else workouts.map { if (it.id == source.id) it.copy(exercises = remaining).withBounds() else it }
         return state.copy(workouts = workouts)
     }
+
+    /**
+     * Installs from before exercises could be marked as stretches get the mark on each seeded stretch they kept.
+     * Exercises the lifter created and everything else about the seeded ones stay as they are.
+     */
+    fun markStretches(state: State, seed: List<ExerciseClass>): State {
+        val stretches = seed.filter { it.stretch }.mapTo(mutableSetOf()) { it.id }
+        return state.copy(exerciseClasses = state.exerciseClasses.map { if (it.id in stretches) it.copy(stretch = true) else it })
+    }
 }

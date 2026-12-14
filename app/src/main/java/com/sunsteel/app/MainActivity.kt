@@ -956,16 +956,20 @@ class MainActivity : Activity() {
 
     /**
      * Exercises with work sets before this one in the workout on [day], by first work set; mirrors Progress.sessionsFor.
-     * With no sets on that day yet, everything already done that day counts as earlier.
+     * With no sets on that day yet, everything already done that day counts as earlier. Stretches never count, and a
+     * stretch has no earlier exercises.
      */
     private fun priorExercises(workout: Workout, exercise: Exercise, day: String): List<Exercise> {
-        val workSets = workout.exercises.flatMap { entry ->
+        if (isStretch(exercise)) return emptyList()
+        val workSets = workout.exercises.filterNot(::isStretch).flatMap { entry ->
             entry.sets.filter { !it.isWarmup && dayKey(it.loggedAt) == day }.map { entry to it.loggedAt }
         }.sortedBy { it.second }
         val latest = workSets.indexOfLast { it.first.id == exercise.id }
         return workSets.take(if (latest < 0) workSets.size else latest).map { it.first }
             .filter { it.id != exercise.id }.distinctBy { it.id }
     }
+
+    private fun isStretch(exercise: Exercise) = findClass(exercise.exerciseId)?.stretch == true
 
     private fun orderOf(workout: Workout, exercise: Exercise, day: String) =
         priorExercises(workout, exercise, day).map { findClass(it.exerciseId)?.name ?: it.exerciseId }
@@ -1413,7 +1417,8 @@ class MainActivity : Activity() {
         }
         fun list(items: List<ExerciseClass>) = items.forEach { item ->
             rule(pickList)
-            pickList.block(row(item.name, if (item.type == "timed") "Timed" else null) { add(item) })
+            val tags = listOfNotNull("Stretch".takeIf { item.stretch }, "Timed".takeIf { item.type == "timed" })
+            pickList.block(row(item.name, tags.joinToString(" · ").ifEmpty { null }) { add(item) })
         }
         fun filter(query: String) {
             pickList.removeAllViews()
@@ -1463,7 +1468,7 @@ class MainActivity : Activity() {
                 .values.map { entries -> Visit(past, entries.sortedBy { it.second.loggedAt }) }
         }.sortedByDescending { it.at }
 
-        content.block(orderLine(order, LABEL), 0, 12)
+        if (!item.stretch) content.block(orderLine(order, LABEL), 0, 12)
 
         val log = panel()
         log.block(heading("Set ${todaySets.size + 1}"))
@@ -1541,7 +1546,7 @@ class MainActivity : Activity() {
         if (progress.best.isEmpty()) empty(content, "Bests appear after your first work set without the Easy set or Lost form tag.")
         progress.best.groupBy { it.contextId }.entries.sortedByDescending { it.key == context }.forEach { (_, group) ->
             rule(content)
-            content.block(orderLine(group.first().order), 12, 2)
+            group.first().order?.let { content.block(orderLine(it), 12, 2) }
             group.forEach { record ->
                 val label = setLabel(record.weightKg, record.reps, record.seconds)
                 content.block(row(label, calendarDay(record.at), description = "$label on ${calendarDay(record.at)}. Shows that day in history.") {
@@ -1560,7 +1565,7 @@ class MainActivity : Activity() {
                 setPadding(dp(4), 0, dp(4), dp(4))
             }
             group.block(text(title, 15f, strong = true).apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }, 14, 2)
-            group.block(orderLine(orderOf(visit.workout, visit.entries.first().first, dayKey(visit.at))), 4, 2)
+            if (!item.stretch) group.block(orderLine(orderOf(visit.workout, visit.entries.first().first, dayKey(visit.at))), 4, 2)
             visit.entries.forEach { (entry, set) -> group.block(setRow(visit.workout, entry, set, progress.best)) }
             anchors[visitKey(visit.workout.id, visit.at)] = group
             content.block(group)
@@ -1710,6 +1715,9 @@ class MainActivity : Activity() {
         val name = field(content, "Name", "name", item?.name.orEmpty())
         var type = "counted"
         segmented(content, "Track", "type", linkedMapOf("counted" to "Weight × reps", "timed" to "Time"), item?.type ?: "counted") { type = it }
+        val stretch = chip("Stretch", "stretch", item?.stretch == true, "Stretch, left out of the exercise order")
+        content.addView(stretch, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
+        content.block(text("Stretches are left out of the exercise order, so doing one never splits another exercise's graph.", CAPTION, muted = true), 6, 8)
         val notes = field(content, "Form notes", "notes", item?.notes.orEmpty(), multiline = true, hint = "A cue per line. **Bold** and *italic* work.")
         section(content, "Form images")
         val status = text(if (selectedPhoto != null) "New image selected." else quantity(item?.images?.size ?: 0, "reference image"), LABEL, muted = true)
@@ -1741,7 +1749,7 @@ class MainActivity : Activity() {
                 if (name.text.isBlank()) throw FieldError(name, "Enter a name for the exercise.")
                 val images = if (clear.isChecked) mutableListOf() else item?.images?.toMutableList() ?: mutableListOf()
                 selectedPhoto?.let { images.add(readPhoto(it)) }
-                val definition = store.saveExerciseClass(name.text.toString(), type, selected.toList(), notes.text.toString(), images, item?.id)
+                val definition = store.saveExerciseClass(name.text.toString(), type, stretch.isChecked, selected.toList(), notes.text.toString(), images, item?.id)
                 dropSelectedPhoto()
                 if (item != null) {
                     leave()
@@ -2641,9 +2649,10 @@ class MainActivity : Activity() {
 
     private fun seriesTitle(progress: Progress, series: Series): CharSequence {
         val builder = SpannableStringBuilder()
-        if (progress.metric == "indexed") builder.append(series.exercise).append("  ")
-        if (series.order == null) return builder.append(series.exercise.replaceFirstChar { it.titlecase(Locale.getDefault()) })
-        if (series.dimension.isNotEmpty()) builder.append(series.dimension).append("  ")
+        if (progress.metric == "indexed" || series.order == null) builder.append(series.exercise.replaceFirstChar { it.titlecase(Locale.getDefault()) })
+        if (series.dimension.isNotEmpty()) builder.append(if (builder.isEmpty()) "" else "  ").append(series.dimension)
+        if (series.order == null) return builder
+        if (builder.isNotEmpty()) builder.append("  ")
         val start = builder.length
         builder.append(orderText(series.order, colors, LABEL))
         builder.setSpan(ForegroundColorSpan(colors.secondary), start, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -2717,7 +2726,7 @@ class MainActivity : Activity() {
             "\n\nAutomatic picks Estimated 1RM once you log a weighted set of $MAX_ESTIMATE_REPS reps or fewer, and Reps at each weight otherwise."
         } else ""
         val clean = "Easy sets and sets tagged Lost form are left out. Each point is the best set of that day."
-        val order = "\n\nLines are split by the exercises done earlier in the workout, because fatigue changes what you can lift."
+        val order = "\n\nLines are split by the exercises done earlier in the workout, because fatigue changes what you can lift. Stretches are left out of that order, and a stretch's own lines are not split by it."
         val body = when (progress.metric) {
             "estimated-max" -> "Estimated 1RM = 100 × weight ÷ (52.2 + 41.9 × e^(−0.055 × reps)), the Mayhew equation. Unlike Epley, its curve flattens at higher reps, so sets of 10–15 are not overestimated; it tested as one of the most accurate equations across wide rep ranges. A single rep counts as its own weight. Sets of 1–$MAX_ESTIMATE_REPS reps are used.\n\n$clean$order$auto"
             "reps" -> "Reps per set, with one line for each weight, so more reps at the same weight shows as a rise.\n\n$clean$order$auto"

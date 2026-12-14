@@ -8,8 +8,8 @@ data class Progress(
 )
 
 /**
- * One plotted line. [order] lists the exercises performed earlier in the workout, oldest first;
- * an empty list means the exercise opened the workout, and null means order does not apply (cardio).
+ * One plotted line. [order] lists the exercises performed earlier in the workout, oldest first, leaving out stretches;
+ * an empty list means the exercise opened the workout, and null means order does not apply (cardio, stretches).
  */
 data class Series(
     val id: String,
@@ -46,13 +46,13 @@ data class Record(
     val at: Long,
     val workoutId: String,
     val contextId: String,
-    val order: List<String>,
+    val order: List<String>?,
 )
 
 /** One exercise's work sets within a single workout on a single calendar day, under one order context. */
 private data class Session(
     val contextId: String,
-    val order: List<String>,
+    val order: List<String>?,
     val workoutId: String,
     val day: String,
     val sets: MutableList<SetEntry> = mutableListOf(),
@@ -77,8 +77,11 @@ internal fun dayNoon(day: String): Long {
     }.timeInMillis
 }
 
+/** Stretches never count as earlier exercises, and a stretch's own sets share one context whatever came before. */
 private fun sessionsFor(state: State, exerciseId: String): List<Session> {
     val names = state.exerciseClasses.associate { it.id to it.name }
+    val stretches = state.exerciseClasses.filter { it.stretch }.mapTo(mutableSetOf()) { it.id }
+    val stretch = exerciseId in stretches
     return state.workouts.flatMap { workout ->
         val timeline = workout.exercises.flatMap { exercise -> exercise.sets.map { exercise to it } }
             .sortedBy { (_, set) -> set.loggedAt }
@@ -88,12 +91,12 @@ private fun sessionsFor(state: State, exerciseId: String): List<Session> {
             for ((exercise, set) in entries) {
                 if (set.isWarmup) continue
                 if (exercise.exerciseId == exerciseId && !set.dirtyLastRep) {
-                    val prior = earlier.filterKeys { it != exercise.id }.values.toList()
+                    val prior = if (stretch) emptyList() else earlier.filterKeys { it != exercise.id }.values.toList()
                     val id = contextId(prior)
-                    val session = sessions.getOrPut(id) { Session(id, prior.map { names[it] ?: it }, workout.id, day) }
+                    val session = sessions.getOrPut(id) { Session(id, prior.map { names[it] ?: it }.takeUnless { stretch }, workout.id, day) }
                     session.sets.add(set)
                 }
-                earlier[exercise.id] = exercise.exerciseId
+                if (exercise.exerciseId !in stretches) earlier[exercise.id] = exercise.exerciseId
             }
             sessions.values
         }
@@ -120,7 +123,7 @@ private fun recordSets(sessions: List<Session>): List<Record> {
 
 private data class SeriesBuilder(
     val id: String,
-    val order: List<String>,
+    val order: List<String>?,
     val dimension: String,
     val points: MutableMap<String, Point> = linkedMapOf(),
     val counts: MutableMap<String, Int> = mutableMapOf(),

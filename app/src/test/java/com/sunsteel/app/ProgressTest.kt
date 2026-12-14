@@ -49,6 +49,29 @@ class ProgressTest {
     }
 
     @Test
+    fun stretchesStayOutOfTheExerciseOrder() {
+        val base = recurringWorkout()
+        val stretch = ExerciseClass("chest-stretch", "Chest stretch", "", emptyList(), emptyList(), "timed", stretch = true)
+        // Held before the press on even days and between press and pushdown on odd days.
+        val holds = (0 until 6).map { index ->
+            val at = start + index * 5 * day + if (index % 2 == 0) minute else 8 * minute
+            SetEntry("c$index", at, 0.0, null, 20.0 + index, false, false)
+        }
+        val workout = base.workouts.single().let { it.copy(exercises = it.exercises + Exercise("e4", stretch.id, holds.first().loggedAt, holds)) }
+        val state = base.copy(exerciseClasses = classes + stretch, workouts = listOf(workout))
+
+        val press = exerciseHistory(state, classes.first())
+        assertEquals(emptyList<String>(), press.series.single().order)
+        assertEquals(6, press.series.single().points.size)
+        assertTrue(press.best.all { it.contextId == contextId(emptyList()) })
+        assertEquals(listOf("Chest press"), exerciseHistory(state, classes[1]).series.single().order)
+        val own = exerciseHistory(state, stretch)
+        assertEquals(null, own.series.single().order)
+        assertEquals(6, own.series.single().points.size)
+        assertEquals(listOf(25.0), own.best.map { it.seconds })
+    }
+
+    @Test
     fun firstRunSeedsRoutinesAndPurgesSampleEntries() {
         val sample = "sunsteel/demo/workout".let { java.util.UUID.nameUUIDFromBytes(it.toByteArray()).toString() }
         val sampleRun = "sunsteel/demo/run/0".let { java.util.UUID.nameUUIDFromBytes(it.toByteArray()).toString() }

@@ -59,6 +59,24 @@ class FirstRunTest {
     }
 
     @Test
+    fun seededStretchesAreMarkedWithoutTouchingTheLiftersEdits() {
+        val seed = listOf(
+            ExerciseClass("chest-stretch", "Chest stretch", "", emptyList(), emptyList(), "timed", stretch = true),
+            ExerciseClass("bench", "Bench press", "", emptyList(), emptyList(), "counted"),
+        )
+        val stored = State(listOf(
+            ExerciseClass("chest-stretch", "Doorway stretch", "Elbow at shoulder height", emptyList(), listOf("chest"), "timed"),
+            ExerciseClass("bench", "Bench press", "", emptyList(), emptyList(), "counted"),
+            ExerciseClass("my-move", "My move", "", emptyList(), emptyList(), "counted"),
+        ), emptyList(), emptyList())
+
+        val marked = FirstRun.markStretches(stored, seed)
+
+        assertEquals(listOf(true, false, false), marked.exerciseClasses.map { it.stretch })
+        assertEquals(stored.exerciseClasses.first().copy(stretch = true), marked.exerciseClasses.first())
+    }
+
+    @Test
     fun installsWithoutAStretchesWorkoutAreUnchanged() {
         val current = State(emptyList(), listOf(workout("l", "SV legs", exercise("squat"))), emptyList())
 

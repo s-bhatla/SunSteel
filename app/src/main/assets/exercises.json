@@ -29,6 +29,7 @@
     "id": "neck-rotation",
     "name": "Neck rotation",
     "type": "counted",
+    "stretch": true,
     "images": [],
     "notes": "Lie down. rotate neck from side to side.",
     "muscles": [
@@ -166,6 +167,7 @@
     "id": "pancake-stretch",
     "name": "Pancake stretch",
     "type": "timed",
+    "stretch": true,
     "images": [
       "/images/form/pancake-stretch-0.jpg",
       "/images/form/pancake-stretch-1.jpg"
@@ -180,6 +182,7 @@
     "id": "figure-four-stretch",
     "name": "Figure-four stretch",
     "type": "timed",
+    "stretch": true,
     "images": [
       "/images/form/figure-four-stretch-0.jpg",
       "/images/form/figure-four-stretch-1.jpg"
@@ -193,6 +196,7 @@
     "id": "lunge-stretch",
     "name": "Lunge stretch",
     "type": "timed",
+    "stretch": true,
     "images": [
       "/images/form/lunge-stretch-0.jpg",
       "/images/form/lunge-stretch-1.jpg"
@@ -206,6 +210,7 @@
     "id": "chest-stretch",
     "name": "Chest stretch",
     "type": "timed",
+    "stretch": true,
     "images": [
       "/images/form/chest-stretch-0.jpg",
       "/images/form/chest-stretch-1.jpg"
@@ -219,6 +224,7 @@
     "id": "lat-stretch",
     "name": "Lat stretch",
     "type": "timed",
+    "stretch": true,
     "images": [
       "/images/form/lat-stretch-0.jpg",
       "/images/form/lat-stretch-1.jpg"
@@ -232,6 +238,7 @@
     "id": "wall-angels",
     "name": "Wall angels",
     "type": "counted",
+    "stretch": true,
     "images": [],
     "notes": "For the spine",
     "muscles": [
@@ -706,6 +713,7 @@
     "id": "dead-hang",
     "name": "Hang",
     "type": "timed",
+    "stretch": true,
     "images": [
       "/images/form/dead-hang-0.jpg",
       "/images/form/dead-hang-1.jpg"

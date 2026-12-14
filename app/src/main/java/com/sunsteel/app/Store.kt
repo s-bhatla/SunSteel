@@ -19,6 +19,8 @@ data class ExerciseClass(
     val images: List<String>,
     val muscles: List<String>,
     val type: String,
+    /** Stretches are left out of the exercise order, and their own progress is not split by it. */
+    val stretch: Boolean = false,
 )
 data class SetEntry(
     val id: String,
@@ -118,11 +120,13 @@ class Store(context: Context) {
         val seeded = if (prefs.getBoolean(FIRST_RUN_DONE, false)) merged
             else FirstRun.apply(merged, routines, System.currentTimeMillis(), ::newId)
         val placed = if (prefs.getBoolean(STRETCHES_PLACED, false)) seeded else FirstRun.placeStretches(seeded, routines)
+        val marked = if (prefs.getBoolean(STRETCHES_MARKED, false)) placed else FirstRun.markStretches(placed, seed)
         // The stored list is now the custom workout order, newest first; earlier installs kept it oldest first.
-        val initial = if (prefs.getBoolean(WORKOUTS_ORDERED, false)) placed
-            else placed.copy(workouts = placed.workouts.sortedByDescending { it.createdAt })
+        val initial = if (prefs.getBoolean(WORKOUTS_ORDERED, false)) marked
+            else marked.copy(workouts = marked.workouts.sortedByDescending { it.createdAt })
         if (stored == null || initial != stored) write(initial)
-        prefs.edit().putBoolean(FIRST_RUN_DONE, true).putBoolean(STRETCHES_PLACED, true).putBoolean(WORKOUTS_ORDERED, true).apply()
+        prefs.edit().putBoolean(FIRST_RUN_DONE, true).putBoolean(STRETCHES_PLACED, true).putBoolean(STRETCHES_MARKED, true)
+            .putBoolean(WORKOUTS_ORDERED, true).apply()
         initial
     }
 
@@ -393,6 +397,7 @@ class Store(context: Context) {
     fun saveExerciseClass(
         name: String,
         type: String,
+        stretch: Boolean,
         muscles: List<String>,
         notes: String = "",
         images: List<String> = emptyList(),
@@ -413,7 +418,7 @@ class Store(context: Context) {
         require(old == null || old.type == type || current.workouts.none { workout ->
             workout.exercises.any { it.exerciseId == exerciseId && it.sets.isNotEmpty() }
         }) { "Create a separate exercise to change type once sets have been logged." }
-        val entry = ExerciseClass(exerciseId, cleanedName, notes, images.toList(), muscles.distinct(), type)
+        val entry = ExerciseClass(exerciseId, cleanedName, notes, images.toList(), muscles.distinct(), type, stretch)
         val catalog = if (old == null) current.exerciseClasses + entry
             else current.exerciseClasses.map { if (it.id == exerciseId) entry else it }
         current.copy(exerciseClasses = catalog) to entry
@@ -464,6 +469,7 @@ class Store(context: Context) {
         val storageLock = Any()
         const val FIRST_RUN_DONE = "first-run-done"
         const val STRETCHES_PLACED = "stretches-placed"
+        const val STRETCHES_MARKED = "stretches-marked"
         const val WORKOUTS_ORDERED = "workouts-ordered"
         const val MAX_SHAKES = 20
     }
