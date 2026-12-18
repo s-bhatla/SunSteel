@@ -2667,7 +2667,7 @@ class MainActivity : Activity() {
 
     private fun derived(progress: Progress, series: Series, point: Point): String? = when {
         progress.metric == "indexed" -> "index ${point.value.roundToInt()}"
-        (series.metric ?: progress.metric) == "estimated-max" -> "≈ ${decimal((point.value * 2).roundToInt() / 2.0)} kg est. 1RM"
+        (series.metric ?: progress.metric) == "estimated-max" -> "≈ ${decimal(point.value)} kg est. 1RM"
         else -> null
     }
 
